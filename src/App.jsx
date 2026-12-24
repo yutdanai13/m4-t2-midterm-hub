@@ -1,0 +1,406 @@
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Home,
+  Bookmark,
+  RotateCcw,
+  Moon,
+  Sun,
+  Sparkles,
+  Droplets,
+} from 'lucide-react';
+import { SUBJECTS } from './data/index.js';
+import { loadProgress, saveProgress } from './utils/storage.js';
+import HubView from './components/HubView.jsx';
+import SubjectView from './components/SubjectView.jsx';
+import TopicView from './components/TopicView.jsx';
+import { BookmarksView, MixedExamView } from './components/ExtraViews.jsx';
+import GlassSheet, { applyGlassVariables } from './components/GlassSheet.jsx';
+import IosTabBar from './components/IosTabBar.jsx';
+
+export default function App() {
+  const [progress, setProgress] = useState(() => loadProgress());
+  const [route, setRoute] = useState({ page: 'hub', dir: 'fade' });
+  const [glassSheetOpen, setGlassSheetOpen] = useState(false);
+  const scrollPositionsRef = useRef({});
+  const shouldRestoreScrollRef = useRef(false);
+
+  const getScrollKey = (r) => {
+    if (!r) return null;
+    if (r.page === 'hub') return 'hub';
+    if (r.page === 'subject') return `subject:${r.subjectId}`;
+    if (r.page === 'bookmarks') return 'bookmarks';
+    if (r.page === 'mistakes') return 'mistakes';
+    return null;
+  };
+
+  const navigate = (next, dir = 'push') => {
+    if (next.page === 'hub' && route.page === 'hub') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const curKey = getScrollKey(route);
+    if (curKey) {
+      scrollPositionsRef.current[curKey] = window.scrollY;
+    }
+    if (dir === 'push' && next.page === 'subject') {
+      scrollPositionsRef.current[`subject:${next.subjectId}`] = 0;
+    }
+    shouldRestoreScrollRef.current = dir === 'pop' || next.page === 'hub';
+    setRoute({ ...next, dir });
+  };
+  // route shapes:
+  // { page: 'hub' }
+  // { page: 'subject', subjectId }
+  // { page: 'topic', subjectId, topicId, mode: 'review' | 'summary' | 'quiz' }
+  // { page: 'subjectMock', subjectId }
+  // { page: 'bookmarks' }
+  // { page: 'mistakes' }
+
+  useEffect(() => {
+    saveProgress(progress);
+    const theme = progress.theme || 'light';
+    const glassLevel = progress.glassLevel ?? 70;
+    const backdropTheme = progress.backdropTheme || 'aurora';
+    const liteMode = !!progress.liteMode;
+    document.documentElement.setAttribute('data-theme', theme);
+    applyGlassVariables(glassLevel, theme, backdropTheme, liteMode);
+  }, [progress]);
+
+  useLayoutEffect(() => {
+    const key = getScrollKey(route);
+    const targetY =
+      shouldRestoreScrollRef.current && key ? scrollPositionsRef.current[key] || 0 : 0;
+    shouldRestoreScrollRef.current = false;
+    window.scrollTo(0, targetY);
+    if (targetY > 0) {
+      const raf = requestAnimationFrame(() => window.scrollTo(0, targetY));
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [route.page, route.subjectId, route.topicId, route.mode]);
+
+  const activeSubject = useMemo(
+    () => SUBJECTS.find((s) => s.id === route.subjectId) || null,
+    [route.subjectId]
+  );
+
+  const activeTopic = useMemo(
+    () => activeSubject?.topics.find((t) => t.id === route.topicId) || null,
+    [activeSubject, route.topicId]
+  );
+
+  const toggleTheme = () => {
+    setProgress((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }));
+  };
+
+  const toggleReviewed = (topicId) => {
+    setProgress((p) => {
+      const exists = p.reviewedTopics.includes(topicId);
+      return {
+        ...p,
+        reviewedTopics: exists
+          ? p.reviewedTopics.filter((id) => id !== topicId)
+          : [...p.reviewedTopics, topicId],
+      };
+    });
+  };
+
+  const markSummaryRead = (topicId) => {
+    setProgress((p) => {
+      const exists = p.summaryRead.includes(topicId);
+      return {
+        ...p,
+        summaryRead: exists
+          ? p.summaryRead.filter((id) => id !== topicId)
+          : [...p.summaryRead, topicId],
+      };
+    });
+  };
+
+  const toggleBookmark = (key) => {
+    setProgress((p) => {
+      const exists = p.bookmarks.includes(key);
+      return {
+        ...p,
+        bookmarks: exists ? p.bookmarks.filter((k) => k !== key) : [...p.bookmarks, key],
+      };
+    });
+  };
+
+  const handleFinishSet = (scoreKey, score, total) => {
+    setProgress((p) => {
+      const prev = p.quizScores[scoreKey];
+      return {
+        ...p,
+        quizScores: {
+          ...p.quizScores,
+          [scoreKey]: {
+            best: Math.max(prev?.best || 0, score),
+            total,
+            attempts: (prev?.attempts || 0) + 1,
+            lastDate: new Date().toISOString().slice(0, 10),
+          },
+        },
+      };
+    });
+  };
+
+  const handleRecordAnswer = (topicId, questionId, isCorrect) => {
+    setProgress((p) => {
+      const curList = p.wrongBank[topicId] || [];
+      let nextList;
+      if (isCorrect) {
+        nextList = curList.filter((id) => id !== questionId);
+      } else {
+        nextList = curList.includes(questionId) ? curList : [...curList, questionId];
+      }
+      return {
+        ...p,
+        wrongBank: { ...p.wrongBank, [topicId]: nextList },
+      };
+    });
+  };
+
+  const goBack = () => {
+    if (route.page === 'topic' || route.page === 'subjectMock') {
+      navigate({ page: 'subject', subjectId: route.subjectId }, 'pop');
+    } else {
+      navigate({ page: 'hub' }, 'pop');
+    }
+  };
+
+  const headerInfo = useMemo(() => {
+    if (route.page === 'hub') {
+      return { title: 'M.4 Study Hub', subtitle: 'ติวสอบกลางภาค เทอม 2', canBack: false };
+    }
+    if (route.page === 'subject' && activeSubject) {
+      return {
+        title: `${activeSubject.emoji} ${activeSubject.name}`,
+        subtitle: `เลือกบทเรียน (${activeSubject.topics.length} บท)`,
+        canBack: true,
+      };
+    }
+    if (route.page === 'topic' && activeSubject && activeTopic) {
+      return {
+        title: activeTopic.title,
+        subtitle: `${activeSubject.name} • เลือกโหมดด้านล่าง`,
+        canBack: true,
+      };
+    }
+    if (route.page === 'subjectMock' && activeSubject) {
+      return {
+        title: `สอบรวม: ${activeSubject.name}`,
+        subtitle: 'สุ่มข้อสอบคละทุกบท',
+        canBack: true,
+      };
+    }
+    if (route.page === 'bookmarks') {
+      return { title: 'โพยสูตรที่บันทึกไว้', subtitle: 'รวมการ์ดจดเข้าห้องสอบ', canBack: true };
+    }
+    if (route.page === 'mistakes') {
+      return { title: 'ซ่อมข้อที่เคยผิด', subtitle: 'แก้ตัวให้แม่นทุกจุดอ่อน', canBack: true };
+    }
+    return { title: 'M.4 Study Hub', subtitle: '', canBack: false };
+  }, [route, activeSubject, activeTopic]);
+
+  const allMistakesPool = useMemo(() => {
+    const out = [];
+    for (const s of SUBJECTS) {
+      for (const t of s.topics) {
+        const wrongIds = progress.wrongBank[t.id] || [];
+        if (wrongIds.length === 0) continue;
+        for (const set of t.quizSets) {
+          for (const q of set.questions) {
+            if (wrongIds.includes(q.id)) {
+              out.push({ topicId: t.id, topicTitle: `${s.name} • ${t.title}`, q });
+            }
+          }
+        }
+      }
+    }
+    return out;
+  }, [progress.wrongBank]);
+
+  const subjectMockPool = useMemo(() => {
+    if (!activeSubject) return [];
+    const out = [];
+    for (const t of activeSubject.topics) {
+      for (const set of t.quizSets) {
+        for (const q of set.questions) {
+          out.push({ topicId: t.id, topicTitle: t.title, q });
+        }
+      }
+    }
+    return out;
+  }, [activeSubject]);
+
+  const totalMistakesCount = allMistakesPool.length;
+
+  return (
+    <>
+      <div className="liquid-bg no-print" aria-hidden="true" />
+      <div className="app-shell">
+        <header className="top-bar no-print">
+          <div className="top-bar-left">
+            {headerInfo.canBack ? (
+              <button className="icon-btn" onClick={goBack} aria-label="ย้อนกลับ">
+                <ArrowLeft size={20} />
+              </button>
+            ) : (
+              <div
+                className="icon-btn"
+                style={{
+                  background: 'linear-gradient(135deg, #4b6bfb, #a855f7)',
+                  color: '#fff',
+                  border: 'none',
+                }}
+              >
+                <Sparkles size={19} />
+              </div>
+            )}
+            <div className="top-title-wrap">
+              <h1 className="top-title">{headerInfo.title}</h1>
+              <p className="top-subtitle">{headerInfo.subtitle}</p>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              className="icon-btn"
+              onClick={() => setGlassSheetOpen(true)}
+              aria-label="ปรับระดับความใส Liquid Glass"
+              title="ปรับระดับความใส Liquid Glass"
+              style={{ color: 'var(--primary)' }}
+            >
+              <Droplets size={19} />
+            </button>
+            <button className="icon-btn" onClick={toggleTheme} aria-label="สลับโหมดสี">
+              {progress.theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
+          </div>
+        </header>
+
+      <main
+        key={`${route.page}-${route.subjectId || ''}-${route.topicId || ''}`}
+        className={
+          route.dir === 'pop'
+            ? 'view-pop'
+            : route.dir === 'push'
+            ? 'view-push'
+            : 'view-enter'
+        }
+      >
+        {route.page === 'hub' && (
+          <HubView
+            subjects={SUBJECTS}
+            progress={progress}
+            onSelectSubject={(subjectId) => navigate({ page: 'subject', subjectId }, 'push')}
+            onSelectTopic={(subjectId, topicId, mode) =>
+              navigate({ page: 'topic', subjectId, topicId, mode }, 'push')
+            }
+            onOpenBookmarks={() => navigate({ page: 'bookmarks' }, 'push')}
+            onOpenMistakes={() => navigate({ page: 'mistakes' }, 'push')}
+          />
+        )}
+
+        {route.page === 'subject' && activeSubject && (
+          <SubjectView
+            subject={activeSubject}
+            progress={progress}
+            onSelectTopic={(subjectId, topicId, mode) =>
+              navigate({ page: 'topic', subjectId, topicId, mode }, 'push')
+            }
+            onStartSubjectMock={(subjectId) => navigate({ page: 'subjectMock', subjectId }, 'push')}
+          />
+        )}
+
+        {route.page === 'topic' && activeSubject && activeTopic && (
+          <TopicView
+            subject={activeSubject}
+            topic={activeTopic}
+            mode={route.mode}
+            progress={progress}
+            onChangeMode={(mode) => setRoute((r) => ({ ...r, mode }))}
+            onToggleReviewed={toggleReviewed}
+            onMarkSummaryRead={markSummaryRead}
+            onToggleBookmark={toggleBookmark}
+            onFinishSet={handleFinishSet}
+            onRecordAnswer={handleRecordAnswer}
+          />
+        )}
+
+        {route.page === 'subjectMock' && activeSubject && (
+          <MixedExamView
+            title={`สอบรวมกลางภาค: ${activeSubject.name}`}
+            subtitle="สุ่มโจทย์จากทุกบทในวิชานี้"
+            pool={subjectMockPool}
+            onRecordAnswer={handleRecordAnswer}
+            onExit={() => navigate({ page: 'subject', subjectId: activeSubject.id }, 'pop')}
+          />
+        )}
+
+        {route.page === 'bookmarks' && (
+          <BookmarksView
+            subjects={SUBJECTS}
+            bookmarks={progress.bookmarks}
+            onToggleBookmark={toggleBookmark}
+            onOpenTopic={(subjectId, topicId, mode) =>
+              navigate({ page: 'topic', subjectId, topicId, mode }, 'push')
+            }
+          />
+        )}
+
+        {route.page === 'mistakes' && (
+          <MixedExamView
+            title="ชุดซ่อมข้อที่เคยตอบผิด"
+            subtitle="ตอบถูกแล้วจะถูกลบออกจากรายการผิด"
+            pool={allMistakesPool}
+            onRecordAnswer={handleRecordAnswer}
+            onExit={() => navigate({ page: 'hub' }, 'pop')}
+          />
+        )}
+      </main>
+
+      <IosTabBar
+        activeIndex={
+          glassSheetOpen
+            ? 3
+            : route.page === 'bookmarks'
+            ? 1
+            : route.page === 'mistakes'
+            ? 2
+            : 0
+        }
+        bookmarksCount={progress.bookmarks.length}
+        mistakesCount={totalMistakesCount}
+        glassLevel={progress.glassLevel ?? 70}
+        onSelectIndex={(idx) => {
+          if (idx === 0) {
+            setGlassSheetOpen(false);
+            navigate({ page: 'hub' }, 'pop');
+          } else if (idx === 1) {
+            setGlassSheetOpen(false);
+            navigate({ page: 'bookmarks' }, 'fade');
+          } else if (idx === 2) {
+            setGlassSheetOpen(false);
+            navigate({ page: 'mistakes' }, 'fade');
+          } else if (idx === 3) {
+            setGlassSheetOpen(true);
+          }
+        }}
+      />
+
+      {glassSheetOpen && (
+        <GlassSheet
+          glassLevel={progress.glassLevel ?? 70}
+          backdropTheme={progress.backdropTheme || 'aurora'}
+          liteMode={!!progress.liteMode}
+          onChangeGlass={(val) => setProgress((p) => ({ ...p, glassLevel: val }))}
+          onChangeBackdrop={(bg) => setProgress((p) => ({ ...p, backdropTheme: bg }))}
+          onToggleLite={() => setProgress((p) => ({ ...p, liteMode: !p.liteMode }))}
+          onClose={() => setGlassSheetOpen(false)}
+        />
+      )}
+    </div>
+    </>
+  );
+}
