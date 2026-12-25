@@ -7,6 +7,7 @@ import {
   Sparkles,
   CheckCircle2,
   Sliders,
+  Zap,
 } from 'lucide-react';
 
 export default function SubjectView({
@@ -14,6 +15,7 @@ export default function SubjectView({
   progress,
   onSelectTopic,
   onStartSubjectMock,
+  onOpenGame,
 }) {
   const totalQ = subject.topics.reduce(
     (sum, t) => sum + t.quizSets.reduce((a, b) => a + b.questions.length, 0),
@@ -36,19 +38,35 @@ export default function SubjectView({
         <p className="hero-desc" style={{ marginBottom: 14 }}>
           {subject.description}
         </p>
-        <button
-          className="btn"
-          style={{
-            background: 'rgba(255,255,255,0.22)',
-            color: '#fff',
-            backdropFilter: 'blur(8px)',
-            width: '100%',
-            borderRadius: 18,
-          }}
-          onClick={() => onStartSubjectMock(subject.id)}
-        >
-          <Sparkles size={17} /> สอบรวมทั้งวิชา (สุ่มจากคลัง {totalQ} ข้อ)
-        </button>
+        <div style={{ display: 'grid', gap: 8 }}>
+          <button
+            className="btn"
+            style={{
+              background: 'rgba(255,255,255,0.22)',
+              color: '#fff',
+              width: '100%',
+              borderRadius: 18,
+            }}
+            onClick={() => onStartSubjectMock(subject.id)}
+          >
+            <Sparkles size={17} /> สอบรวมทั้งวิชา (สุ่มจากคลัง {totalQ} ข้อ)
+          </button>
+          {onOpenGame && (
+            <button
+              className="btn btn-sm"
+              style={{
+                background: 'rgba(255,255,255,0.14)',
+                color: '#fff',
+                border: '1px solid rgba(255,255,255,0.28)',
+                width: '100%',
+                borderRadius: 16,
+              }}
+              onClick={() => onOpenGame(subject.id, null, 'match')}
+            >
+              <Zap size={15} /> มินิเกมจำไววิชานี้ (จับคู่ไว / Blitz 60 วิ)
+            </button>
+          )}
+        </div>
       </section>
 
       <div className="section-head">

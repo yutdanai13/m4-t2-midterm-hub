@@ -9,9 +9,19 @@ import {
   BookMarked,
   ListChecks,
   Table2,
+  Volume2,
+  Square,
+  Gauge,
 } from 'lucide-react';
+import {
+  extractEnglishSentences,
+  isSpeechSupported,
+  speakSegments,
+  stopSpeech,
+} from '../utils/speech.js';
 
 const LabRenderer = lazy(() => import('./labs/LabRenderer.jsx'));
+const SPEEDS = [0.85, 1, 1.25];
 
 class LabErrorBoundary extends React.Component {
   constructor(props) {
@@ -44,16 +54,38 @@ const LEVEL_CHIP_CLASS = {
   แนวข้อสอบ: 'danger',
 };
 
-export default function ReviewTab({ topic, isReviewed, onToggleReviewed, onGoNext }) {
+export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed, onGoNext }) {
   const [openLessons, setOpenLessons] = useState(() =>
     topic.lessons.reduce((acc, l, i) => ({ ...acc, [l.id]: i === 0 }), {})
   );
   const [revealedExamples, setRevealedExamples] = useState({});
+  const [speakingKey, setSpeakingKey] = useState(null);
+  const [rateIdx, setRateIdx] = useState(1);
+  const speechRate = SPEEDS[rateIdx];
+  const speechReady = isSpeechSupported();
+  const isEnglishSubject = subject?.id === 'english';
 
   useEffect(() => {
     setOpenLessons(topic.lessons.reduce((acc, l, i) => ({ ...acc, [l.id]: i === 0 }), {}));
     setRevealedExamples({});
+    stopSpeech();
+    setSpeakingKey(null);
+    return () => stopSpeech();
   }, [topic.id, topic.lessons]);
+
+  const toggleSpeak = (key, segments, overrideRate) => {
+    if (speakingKey === key) {
+      stopSpeech();
+      setSpeakingKey(null);
+      return;
+    }
+    setSpeakingKey(key);
+    speakSegments(segments, {
+      rate: overrideRate ?? speechRate,
+      onEnd: () => setSpeakingKey(null),
+      onError: () => setSpeakingKey(null),
+    });
+  };
 
   const toggleLesson = (id) => {
     setOpenLessons((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -152,6 +184,12 @@ export default function ReviewTab({ topic, isReviewed, onToggleReviewed, onGoNex
         if (lesson.stepGuide) metaTags.push('วิธีคิดเป็นขั้น');
         if (lesson.workedExamples?.length) metaTags.push(`${lesson.workedExamples.length} ตัวอย่าง`);
 
+        const lessonAudioKey = `lesson-${lesson.id}`;
+        const isLessonPlaying = speakingKey === lessonAudioKey;
+        const lessonEnSamples = isEnglishSubject
+          ? extractEnglishSentences(lesson.body.join('\n'))
+          : [];
+
         return (
           <article key={lesson.id} id={`lesson-${lesson.id}`} className="lesson-card">
             <button className="lesson-header" onClick={() => toggleLesson(lesson.id)}>
@@ -172,11 +210,74 @@ export default function ReviewTab({ topic, isReviewed, onToggleReviewed, onGoNex
             <div className={`accordion-wrap ${isOpen ? 'open' : ''}`}>
               <div className="accordion-inner">
                 <div className="lesson-body">
+                  {speechReady && (
+                    <div className="lesson-audio-row no-print">
+                      <button
+                        type="button"
+                        className={`chip ${isLessonPlaying ? 'primary' : ''}`}
+                        onClick={() =>
+                          toggleSpeak(lessonAudioKey, [
+                            { text: lesson.title, lang: 'th-TH' },
+                            ...lesson.body.map((p) => ({ text: p })),
+                            ...(lesson.pitfall
+                              ? [{ text: `ระวังจุดหลอกออกสอบ ${lesson.pitfall}`, lang: 'th-TH' }]
+                              : []),
+                          ])
+                        }
+                      >
+                        {isLessonPlaying ? <Square size={12} /> : <Volume2 size={13} />}
+                        {isLessonPlaying ? 'หยุดฟังหัวข้อนี้' : 'ฟังหัวข้อนี้'}
+                      </button>
+                      <button
+                        type="button"
+                        className="chip"
+                        onClick={() => {
+                          setRateIdx((i) => (i + 1) % SPEEDS.length);
+                          if (speakingKey) {
+                            stopSpeech();
+                            setSpeakingKey(null);
+                          }
+                        }}
+                        title="ปรับความเร็วเสียง"
+                      >
+                        <Gauge size={12} /> {speechRate}×
+                      </button>
+                    </div>
+                  )}
+
                   {lesson.body.map((p, i) => (
                     <p key={i} className="lesson-p">
                       {p}
                     </p>
                   ))}
+
+                  {speechReady && lessonEnSamples.length > 0 && (
+                    <div className="en-audio-box no-print">
+                      <div className="lesson-subblock-head" style={{ marginBottom: 6 }}>
+                        <Volume2 size={14} color="var(--primary)" />
+                        <span>กดฟังออกเสียงประโยคตัวอย่าง (EN)</span>
+                      </div>
+                      <div className="en-audio-row" style={{ marginTop: 0 }}>
+                        {lessonEnSamples.map((sent, si) => {
+                          const enKey = `les-en-${lesson.id}-${si}`;
+                          const playingEn = speakingKey === enKey;
+                          return (
+                            <button
+                              key={enKey}
+                              type="button"
+                              className={`en-audio-pill ${playingEn ? 'playing' : ''}`}
+                              onClick={() =>
+                                toggleSpeak(enKey, [{ text: sent, lang: 'en-US' }], 0.92)
+                              }
+                            >
+                              {playingEn ? <Square size={11} /> : <Volume2 size={12} />}
+                              <span>{sent}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {lesson.keyTerms?.length > 0 && (
                     <div className="key-terms-box">
@@ -254,6 +355,9 @@ export default function ReviewTab({ topic, isReviewed, onToggleReviewed, onGoNex
                     const exKey = `${lesson.id}-${i}`;
                     const shown = !!revealedExamples[exKey];
                     const levelCls = LEVEL_CHIP_CLASS[ex.level] || 'primary';
+                    const exEnSamples = isEnglishSubject
+                      ? extractEnglishSentences(`${ex.question}\n${ex.answer}`)
+                      : [];
                     return (
                       <div key={exKey} className="example-box">
                         <div className="example-head-row">
@@ -263,14 +367,38 @@ export default function ReviewTab({ topic, isReviewed, onToggleReviewed, onGoNex
                           )}
                         </div>
                         <div className="example-q">{ex.question}</div>
-                        <button
-                          className="btn btn-outline btn-sm"
-                          style={{ borderRadius: 12 }}
-                          onClick={() => toggleExample(exKey)}
-                        >
-                          {shown ? <EyeOff size={15} /> : <Eye size={15} />}
-                          {shown ? 'ซ่อนวิธีทำ' : 'ดูวิธีทำทีละขั้น'}
-                        </button>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>
+                          <button
+                            className="btn btn-outline btn-sm"
+                            style={{ borderRadius: 12 }}
+                            onClick={() => toggleExample(exKey)}
+                          >
+                            {shown ? <EyeOff size={15} /> : <Eye size={15} />}
+                            {shown ? 'ซ่อนวิธีทำ' : 'ดูวิธีทำทีละขั้น'}
+                          </button>
+                          {speechReady && exEnSamples.length > 0 && (
+                            <button
+                              type="button"
+                              className={`en-audio-pill no-print ${
+                                speakingKey === `ex-en-${exKey}` ? 'playing' : ''
+                              }`}
+                              onClick={() =>
+                                toggleSpeak(
+                                  `ex-en-${exKey}`,
+                                  exEnSamples.map((s) => ({ text: s, lang: 'en-US' })),
+                                  0.92
+                                )
+                              }
+                            >
+                              {speakingKey === `ex-en-${exKey}` ? (
+                                <Square size={11} />
+                              ) : (
+                                <Volume2 size={12} />
+                              )}
+                              <span>ฟังประโยค EN</span>
+                            </button>
+                          )}
+                        </div>
 
                         <div className={`accordion-wrap ${shown ? 'open' : ''}`}>
                           <div className="accordion-inner">
@@ -318,4 +446,5 @@ export default function ReviewTab({ topic, isReviewed, onToggleReviewed, onGoNex
     </div>
   );
 }
+
 

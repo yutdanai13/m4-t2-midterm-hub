@@ -17,6 +17,7 @@ export default function TopicView({
   onToggleBookmark,
   onFinishSet,
   onRecordAnswer,
+  onOpenGame,
 }) {
   const prevIdxRef = useRef(MODE_ORDER.indexOf(mode));
   const curIdx = Math.max(0, MODE_ORDER.indexOf(mode));
@@ -64,6 +65,7 @@ export default function TopicView({
         {mode === 'review' && (
           <ReviewTab
             topic={topic}
+            subject={subject}
             isReviewed={progress.reviewedTopics.includes(topic.id)}
             onToggleReviewed={() => onToggleReviewed(topic.id)}
             onGoNext={onChangeMode}
@@ -89,6 +91,7 @@ export default function TopicView({
             wrongQuestionIds={progress.wrongBank[topic.id] || []}
             onFinishSet={onFinishSet}
             onRecordAnswer={onRecordAnswer}
+            onOpenGame={onOpenGame}
           />
         )}
       </div>

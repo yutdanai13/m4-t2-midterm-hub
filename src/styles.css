@@ -1619,6 +1619,253 @@ button {
 .view-enter { animation: iosSoftFade 0.44s var(--ease-smooth) backwards; }
 .pop-enter { animation: iosSoftFade 0.4s var(--ease-smooth) backwards; }
 
+/* ===== Audio Review & English Pronunciation ===== */
+.audio-review-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.lesson-audio-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.audio-mini-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  transition: transform 0.28s var(--ease-smooth), background-color 0.24s ease;
+}
+
+.audio-mini-btn.playing {
+  background: var(--primary);
+  color: #fff;
+}
+
+.audio-mini-btn:active {
+  transform: scale(0.92);
+}
+
+.audio-progress-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.en-audio-box {
+  border-radius: 16px;
+  padding: 11px 13px;
+  margin: 10px 0 12px;
+  background: color-mix(in srgb, var(--primary-soft) 55%, var(--glass-soft-bg));
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--glass-border));
+}
+
+.en-audio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.en-audio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--glass-soft-bg);
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--glass-border));
+  text-align: left;
+  max-width: 100%;
+  transition: transform 0.28s var(--ease-smooth), background-color 0.22s ease;
+}
+
+.en-audio-pill.playing {
+  background: var(--primary);
+  color: #fff;
+  border-color: transparent;
+}
+
+.en-audio-pill:active {
+  transform: scale(0.96);
+}
+
+/* ===== Memory Match & Blitz 60s Game ===== */
+.hub-game-banner {
+  background: linear-gradient(
+    135deg,
+    rgba(245, 158, 11, 0.13) 0%,
+    rgba(239, 68, 68, 0.08) 52%,
+    rgba(139, 92, 246, 0.12) 100%
+  );
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--glass-border));
+}
+
+.game-scope-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.game-hud {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.game-hud-item {
+  border-radius: 16px;
+  padding: 9px 8px;
+  text-align: center;
+  background: var(--glass-soft-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-rim-top);
+}
+
+.game-hud-lbl {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.game-hud-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.96rem;
+  font-weight: 800;
+  margin-top: 1px;
+}
+
+.blitz-bonus {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--success);
+}
+
+.match-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  align-items: start;
+}
+
+.match-col {
+  display: grid;
+  gap: 8px;
+}
+
+.match-col-head {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.match-card {
+  position: relative;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 11px;
+  border-radius: 16px;
+  text-align: left;
+  background: var(--glass-soft-bg);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-rim-top);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  transition: transform 0.28s var(--ease-smooth), border-color 0.22s ease, background-color 0.22s ease, opacity 0.28s ease;
+}
+
+.match-card:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.match-card.selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 4px 14px rgba(79, 110, 247, 0.18);
+}
+
+.match-card.matched {
+  border-color: var(--success);
+  background: var(--success-soft);
+  opacity: 0.56;
+  cursor: default;
+}
+
+.match-card.wrong {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  animation: gentleShake 0.34s ease;
+}
+
+.match-card-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--primary);
+  opacity: 0.88;
+}
+
+.match-card-left-text {
+  font-size: 0.83rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.match-card-right-text {
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.38;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.match-check {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
+
+.game-result-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-4px, 0, 0); }
+  75% { transform: translate3d(4px, 0, 0); }
+}
+
 /* Print Cheat Sheet Mode */
 @media print {
   .top-bar, .mode-tabs, .sub-tabs, .bottom-nav, .liquid-bg, .no-print {

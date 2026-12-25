@@ -9,6 +9,8 @@ import {
   RotateCcw,
   ChevronRight,
   Sliders,
+  Zap,
+  Layers,
 } from 'lucide-react';
 
 export default function HubView({
@@ -18,6 +20,7 @@ export default function HubView({
   onSelectTopic,
   onOpenBookmarks,
   onOpenMistakes,
+  onOpenGame,
 }) {
   const [query, setQuery] = useState('');
 
@@ -126,6 +129,43 @@ export default function HubView({
         </div>
       ) : (
         <>
+          {onOpenGame && (
+            <div className="soft-card hub-game-banner">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+                <div>
+                  <span className="chip warning" style={{ marginBottom: 5 }}>
+                    <Zap size={12} /> Active Recall Arena
+                  </span>
+                  <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>
+                    มินิเกมจำไว &amp; Blitz 60 วิ
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-sub)', marginTop: 2 }}>
+                    สถิติสูงสุด: จับคู่ {progress.gameStats?.bestMatchScore || 0} • Blitz{' '}
+                    {progress.gameStats?.bestBlitzScore || 0}
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ borderRadius: 14 }}
+                  onClick={() => onOpenGame('all', null, 'match')}
+                >
+                  <Layers size={15} /> จับคู่ไว
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ borderRadius: 14 }}
+                  onClick={() => onOpenGame('all', null, 'blitz')}
+                >
+                  <Zap size={15} /> Blitz 60 วิ
+                </button>
+              </div>
+            </div>
+          )}
+
           {(progress.bookmarks.length > 0 || stats.totalWrong > 0) && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
               <button

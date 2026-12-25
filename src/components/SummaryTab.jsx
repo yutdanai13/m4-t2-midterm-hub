@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FileText,
   Sparkles,
@@ -10,7 +10,18 @@ import {
   Bookmark,
   AlertCircle,
   CheckCircle2,
+  Volume2,
+  Square,
+  Gauge,
 } from 'lucide-react';
+import {
+  extractEnglishSentences,
+  isSpeechSupported,
+  speakSegments,
+  stopSpeech,
+} from '../utils/speech.js';
+
+const SPEEDS = [0.85, 1, 1.25];
 
 export default function SummaryTab({
   topic,
@@ -25,6 +36,83 @@ export default function SummaryTab({
   const [recallMode, setRecallMode] = useState(false);
   const [unblurred, setUnblurred] = useState({});
   const [copied, setCopied] = useState(false);
+
+  // Audio Review state
+  const speechReady = isSpeechSupported();
+  const [speakingKey, setSpeakingKey] = useState(null); // 'full' | 'cheat' | 'sec-0' | 'card-0' | 'en-...'
+  const [speechProgress, setSpeechProgress] = useState(null); // { idx, total }
+  const [rateIdx, setRateIdx] = useState(1); // default 1x
+  const speechRate = SPEEDS[rateIdx];
+
+  useEffect(() => {
+    stopSpeech();
+    setSpeakingKey(null);
+    setSpeechProgress(null);
+    return () => stopSpeech();
+  }, [topic.id, subTab]);
+
+  const stopNow = () => {
+    stopSpeech();
+    setSpeakingKey(null);
+    setSpeechProgress(null);
+  };
+
+  const playSegments = (key, segments, overrideRate) => {
+    if (speakingKey === key) {
+      stopNow();
+      return;
+    }
+    setSpeakingKey(key);
+    setSpeechProgress(null);
+    speakSegments(segments, {
+      rate: overrideRate ?? speechRate,
+      onProgress: (idx, total) => setSpeechProgress({ idx: idx + 1, total }),
+      onEnd: () => {
+        setSpeakingKey(null);
+        setSpeechProgress(null);
+      },
+      onError: () => {
+        setSpeakingKey(null);
+        setSpeechProgress(null);
+      },
+    });
+  };
+
+  const handlePlayFullSummary = () => {
+    const segs = [
+      { text: `สรุปบทเรียน ${topic.title}`, lang: 'th-TH' },
+      ...topic.summary.overview.flatMap((sec) => [
+        { text: sec.heading, lang: 'th-TH' },
+        ...sec.bullets.map((b) => ({ text: b })),
+      ]),
+    ];
+    if (topic.summary.examTraps?.length) {
+      segs.push({ text: 'จุดหลอกที่ออกข้อสอบบ่อย', lang: 'th-TH' });
+      topic.summary.examTraps.forEach((t) => segs.push({ text: t }));
+    }
+    playSegments('full', segs);
+  };
+
+  const handlePlayAllCheat = () => {
+    const segs = [
+      { text: `โพยจดเข้าห้องสอบ ${topic.title}`, lang: 'th-TH' },
+      ...topic.summary.cheatSheet.flatMap((c, i) => {
+        const items = [{ text: `ข้อที่ ${i + 1} ${c.title}` }];
+        if (c.formula) items.push({ text: c.formula });
+        if (c.trick) items.push({ text: `ทริคจำ ${c.trick}`, lang: 'th-TH' });
+        return items;
+      }),
+    ];
+    playSegments('cheat', segs);
+  };
+
+  const cycleSpeed = () => {
+    const nextIdx = (rateIdx + 1) % SPEEDS.length;
+    setRateIdx(nextIdx);
+    if (speakingKey) {
+      stopNow();
+    }
+  };
 
   const toggleRevealCard = (idx) => {
     setUnblurred((prev) => ({ ...prev, [idx]: !prev[idx] }));
@@ -47,6 +135,8 @@ export default function SummaryTab({
     }
   };
 
+  const isEnglishSubject = subject?.id === 'english';
+
   return (
     <div>
       <div className="sub-tabs no-print">
@@ -67,20 +157,68 @@ export default function SummaryTab({
       <div key={subTab} className="view-enter">
       {subTab === 'full' ? (
         <div>
-          {topic.summary.overview.map((sec, idx) => (
-            <div key={idx} className="soft-card">
-              <h3 style={{ margin: '0 0 9px', fontSize: '0.98rem', color: 'var(--primary)' }}>
-                {sec.heading}
-              </h3>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.9rem' }}>
-                {sec.bullets.map((b, bi) => (
-                  <li key={bi} style={{ marginBottom: 6 }}>
-                    {b}
-                  </li>
-                ))}
-              </ul>
+          {speechReady && (
+            <div className="audio-review-bar no-print">
+              <button
+                type="button"
+                className={`btn btn-sm ${speakingKey === 'full' ? 'btn-primary' : 'btn-soft'}`}
+                onClick={handlePlayFullSummary}
+              >
+                {speakingKey === 'full' ? <Square size={14} /> : <Volume2 size={15} />}
+                {speakingKey === 'full' ? 'หยุดฟังสรุป' : 'ฟังสรุปทั้งบท'}
+              </button>
+              <button
+                type="button"
+                className="chip"
+                onClick={cycleSpeed}
+                title="ปรับความเร็วเสียงพูด"
+              >
+                <Gauge size={13} /> {speechRate}×
+              </button>
+              {speakingKey && speechProgress && (
+                <span className="audio-progress-pill">
+                  กำลังอ่าน {speechProgress.idx}/{speechProgress.total}
+                </span>
+              )}
             </div>
-          ))}
+          )}
+
+          {topic.summary.overview.map((sec, idx) => {
+            const secKey = `sec-${idx}`;
+            const isSecPlaying = speakingKey === secKey;
+            return (
+              <div key={idx} className="soft-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 9 }}>
+                  <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--primary)' }}>
+                    {sec.heading}
+                  </h3>
+                  {speechReady && (
+                    <button
+                      type="button"
+                      className={`audio-mini-btn no-print ${isSecPlaying ? 'playing' : ''}`}
+                      onClick={() =>
+                        playSegments(secKey, [
+                          { text: sec.heading, lang: 'th-TH' },
+                          ...sec.bullets.map((b) => ({ text: b })),
+                        ])
+                      }
+                      aria-label={isSecPlaying ? 'หยุดฟังหัวข้อนี้' : 'ฟังหัวข้อนี้'}
+                      title={isSecPlaying ? 'หยุดฟัง' : 'อ่านออกเสียงหัวข้อนี้'}
+                    >
+                      {isSecPlaying ? <Square size={13} /> : <Volume2 size={15} />}
+                    </button>
+                  )}
+                </div>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.9rem' }}>
+                  {sec.bullets.map((b, bi) => (
+                    <li key={bi} style={{ marginBottom: 6 }}>
+                      {b}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
 
           {topic.summary.compareTable && (
             <div className="soft-card">
@@ -153,7 +291,7 @@ export default function SummaryTab({
             <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: 8 }}>
               โพยสั้นสำหรับจดสรุป 1 หน้า / ท่องก่อนเข้าห้องสอบ
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
               <button
                 className={`btn btn-sm ${recallMode ? 'btn-primary' : 'btn-soft'}`}
                 onClick={() => {
@@ -164,6 +302,26 @@ export default function SummaryTab({
                 {recallMode ? <Eye size={15} /> : <EyeOff size={15} />}
                 {recallMode ? 'กำลังปิดสูตร (แตะการ์ดเพื่อเฉลย)' : 'โหมดปิดสูตรไว้ท่องจำ'}
               </button>
+              {speechReady && (
+                <>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${speakingKey === 'cheat' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={handlePlayAllCheat}
+                  >
+                    {speakingKey === 'cheat' ? <Square size={14} /> : <Volume2 size={15} />}
+                    {speakingKey === 'cheat' ? 'หยุดฟัง' : 'ฟังโพยทั้งหมด'}
+                  </button>
+                  <button
+                    type="button"
+                    className="chip"
+                    onClick={cycleSpeed}
+                    title="ปรับความเร็วเสียงพูด"
+                  >
+                    <Gauge size={13} /> {speechRate}×
+                  </button>
+                </>
+              )}
               <button className="btn btn-sm btn-outline" onClick={handleCopyCheatSheet}>
                 {copied ? <Check size={15} /> : <Copy size={15} />}
                 {copied ? 'คัดลอกแล้ว!' : 'คัดลอกไปจด'}
@@ -172,12 +330,22 @@ export default function SummaryTab({
                 <Printer size={15} /> พิมพ์ / PDF
               </button>
             </div>
+            {speakingKey === 'cheat' && speechProgress && (
+              <div className="audio-progress-pill" style={{ marginTop: 8, display: 'inline-block' }}>
+                กำลังอ่านโพย {speechProgress.idx}/{speechProgress.total}
+              </div>
+            )}
           </div>
 
           {topic.summary.cheatSheet.map((card, idx) => {
             const bmKey = `${topic.id}::${idx}`;
             const isBookmarked = bookmarks.includes(bmKey);
             const isBlurred = recallMode && !unblurred[idx];
+            const cardKey = `card-${idx}`;
+            const isCardPlaying = speakingKey === cardKey;
+            const enLines = isEnglishSubject
+              ? extractEnglishSentences(`${card.title}\n${card.formula}`)
+              : [];
 
             return (
               <div key={idx} className="cheat-card">
@@ -190,19 +358,38 @@ export default function SummaryTab({
                   }}
                 >
                   <span className="chip primary">{card.tag}</span>
-                  <button
-                    className="icon-btn no-print"
-                    style={{ width: 34, height: 34 }}
-                    onClick={() => onToggleBookmark(bmKey)}
-                    aria-label="บันทึกการ์ดสูตร"
-                    title="บันทึกไว้ดูซ้ำ"
-                  >
-                    <Bookmark
-                      size={16}
-                      color={isBookmarked ? 'var(--primary)' : 'var(--text-muted)'}
-                      fill={isBookmarked ? 'var(--primary)' : 'none'}
-                    />
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {speechReady && (
+                      <button
+                        type="button"
+                        className={`audio-mini-btn no-print ${isCardPlaying ? 'playing' : ''}`}
+                        onClick={() =>
+                          playSegments(cardKey, [
+                            { text: card.title },
+                            { text: card.formula },
+                            ...(card.trick ? [{ text: `ทริคจำ ${card.trick}`, lang: 'th-TH' }] : []),
+                          ])
+                        }
+                        aria-label={isCardPlaying ? 'หยุดฟังการ์ดนี้' : 'ฟังการ์ดนี้'}
+                        title="อ่านออกเสียงการ์ดนี้"
+                      >
+                        {isCardPlaying ? <Square size={13} /> : <Volume2 size={15} />}
+                      </button>
+                    )}
+                    <button
+                      className="icon-btn no-print"
+                      style={{ width: 34, height: 34 }}
+                      onClick={() => onToggleBookmark(bmKey)}
+                      aria-label="บันทึกการ์ดสูตร"
+                      title="บันทึกไว้ดูซ้ำ"
+                    >
+                      <Bookmark
+                        size={16}
+                        color={isBookmarked ? 'var(--primary)' : 'var(--text-muted)'}
+                        fill={isBookmarked ? 'var(--primary)' : 'none'}
+                      />
+                    </button>
+                  </div>
                 </div>
                 <div style={{ fontWeight: 700, fontSize: '0.96rem', marginTop: 7 }}>
                   {card.title}
@@ -220,6 +407,25 @@ export default function SummaryTab({
                   </div>
                 )}
                 {card.trick && <div className="cheat-trick">ทริคจำ: {card.trick}</div>}
+                {speechReady && enLines.length > 0 && (
+                  <div className="en-audio-row no-print">
+                    {enLines.slice(0, 2).map((line, ei) => {
+                      const enKey = `cheat-en-${idx}-${ei}`;
+                      const playingEn = speakingKey === enKey;
+                      return (
+                        <button
+                          key={enKey}
+                          type="button"
+                          className={`en-audio-pill ${playingEn ? 'playing' : ''}`}
+                          onClick={() => playSegments(enKey, [{ text: line, lang: 'en-US' }], 0.95)}
+                        >
+                          {playingEn ? <Square size={11} /> : <Volume2 size={12} />}
+                          <span>EN: {line.length > 42 ? `${line.slice(0, 41)}…` : line}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -237,3 +443,4 @@ export default function SummaryTab({
     </div>
   );
 }
+

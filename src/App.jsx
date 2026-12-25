@@ -14,8 +14,10 @@ import HubView from './components/HubView.jsx';
 import SubjectView from './components/SubjectView.jsx';
 import TopicView from './components/TopicView.jsx';
 import { BookmarksView, MixedExamView } from './components/ExtraViews.jsx';
+import MemoryGameView from './components/MemoryGameView.jsx';
 import GlassSheet, { applyGlassVariables } from './components/GlassSheet.jsx';
 import IosTabBar from './components/IosTabBar.jsx';
+import { stopSpeech } from './utils/speech.js';
 
 export default function App() {
   const [progress, setProgress] = useState(() => loadProgress());
@@ -27,7 +29,10 @@ export default function App() {
   const shouldRestoreScrollRef = useRef(false);
 
   const isFocusPage =
-    route.page === 'topic' || route.page === 'subjectMock' || route.page === 'mistakes';
+    route.page === 'topic' ||
+    route.page === 'subjectMock' ||
+    route.page === 'mistakes' ||
+    route.page === 'game';
 
   const getScrollKey = (r) => {
     if (!r) return null;
@@ -39,6 +44,7 @@ export default function App() {
   };
 
   const navigate = (next, dir = 'push') => {
+    stopSpeech();
     if (next.page === 'hub' && route.page === 'hub') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -229,9 +235,41 @@ export default function App() {
     });
   };
 
+  const handleSaveGameResult = (type, result) => {
+    setProgress((p) => {
+      const prev = p.gameStats || {};
+      const next = {
+        ...prev,
+        gamesPlayed: (prev.gamesPlayed || 0) + 1,
+      };
+      if (type === 'match') {
+        next.bestMatchScore = Math.max(prev.bestMatchScore || 0, result.score || 0);
+        if (result.timeSec && (!prev.bestMatchTimeSec || result.timeSec < prev.bestMatchTimeSec)) {
+          next.bestMatchTimeSec = result.timeSec;
+        }
+      } else if (type === 'blitz') {
+        next.bestBlitzScore = Math.max(prev.bestBlitzScore || 0, result.score || 0);
+        next.bestBlitzStreak = Math.max(prev.bestBlitzStreak || 0, result.maxCombo || 0);
+      }
+      return { ...p, gameStats: next };
+    });
+  };
+
+  const openGame = (subjectId = 'all', topicId = null, gameMode = 'match') => {
+    navigate({ page: 'game', subjectId, topicId, gameMode }, 'push');
+  };
+
   const goBack = () => {
     if (route.page === 'topic' || route.page === 'subjectMock') {
       navigate({ page: 'subject', subjectId: route.subjectId }, 'pop');
+    } else if (route.page === 'game') {
+      if (route.topicId && route.subjectId && route.subjectId !== 'all') {
+        navigate({ page: 'topic', subjectId: route.subjectId, topicId: route.topicId, mode: 'quiz' }, 'pop');
+      } else if (route.subjectId && route.subjectId !== 'all') {
+        navigate({ page: 'subject', subjectId: route.subjectId }, 'pop');
+      } else {
+        navigate({ page: 'hub' }, 'pop');
+      }
     } else {
       navigate({ page: 'hub' }, 'pop');
     }
@@ -259,6 +297,17 @@ export default function App() {
       return {
         title: `สอบรวม: ${activeSubject.name}`,
         subtitle: 'สุ่มข้อสอบคละทุกบท',
+        canBack: true,
+      };
+    }
+    if (route.page === 'game') {
+      return {
+        title: '⚡ มินิเกมจำไว',
+        subtitle: activeTopic
+          ? `${activeSubject?.name || ''} • ${activeTopic.title}`
+          : activeSubject
+          ? `วิชา ${activeSubject.name}`
+          : 'จับคู่คำสำคัญ & Blitz 60 วิ',
         canBack: true,
       };
     }
@@ -372,6 +421,7 @@ export default function App() {
             }
             onOpenBookmarks={() => navigate({ page: 'bookmarks' }, 'push')}
             onOpenMistakes={() => navigate({ page: 'mistakes' }, 'push')}
+            onOpenGame={openGame}
           />
         )}
 
@@ -383,6 +433,7 @@ export default function App() {
               navigate({ page: 'topic', subjectId, topicId, mode }, 'push')
             }
             onStartSubjectMock={(subjectId) => navigate({ page: 'subjectMock', subjectId }, 'push')}
+            onOpenGame={openGame}
           />
         )}
 
@@ -392,12 +443,16 @@ export default function App() {
             topic={activeTopic}
             mode={route.mode}
             progress={progress}
-            onChangeMode={(mode) => setRoute((r) => ({ ...r, mode }))}
+            onChangeMode={(mode) => {
+              stopSpeech();
+              setRoute((r) => ({ ...r, mode }));
+            }}
             onToggleReviewed={toggleReviewed}
             onMarkSummaryRead={markSummaryRead}
             onToggleBookmark={toggleBookmark}
             onFinishSet={handleFinishSet}
             onRecordAnswer={handleRecordAnswer}
+            onOpenGame={(gameMode) => openGame(activeSubject.id, activeTopic.id, gameMode)}
           />
         )}
 
@@ -408,6 +463,19 @@ export default function App() {
             pool={subjectMockPool}
             onRecordAnswer={handleRecordAnswer}
             onExit={() => navigate({ page: 'subject', subjectId: activeSubject.id }, 'pop')}
+          />
+        )}
+
+        {route.page === 'game' && (
+          <MemoryGameView
+            subjects={SUBJECTS}
+            initialSubjectId={route.subjectId || 'all'}
+            initialTopicId={route.topicId || null}
+            initialMode={route.gameMode || 'match'}
+            gameStats={progress.gameStats}
+            onSaveGameResult={handleSaveGameResult}
+            onRecordAnswer={handleRecordAnswer}
+            onExit={goBack}
           />
         )}
 

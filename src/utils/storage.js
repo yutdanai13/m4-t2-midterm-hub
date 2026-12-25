@@ -10,15 +10,30 @@ const defaultState = {
   quizScores: {},
   wrongBank: {}, // { topicId: [questionId, ...] }
   bookmarks: [], // ["topicId::cheatIndex"]
+  gameStats: {
+    bestMatchScore: 0,
+    bestMatchTimeSec: null,
+    bestBlitzScore: 0,
+    bestBlitzStreak: 0,
+    gamesPlayed: 0,
+  },
 };
 
 export function loadProgress() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...defaultState };
-    return { ...defaultState, ...JSON.parse(raw) };
+    if (!raw) return { ...defaultState, gameStats: { ...defaultState.gameStats } };
+    const parsed = JSON.parse(raw);
+    return {
+      ...defaultState,
+      ...parsed,
+      gameStats: {
+        ...defaultState.gameStats,
+        ...(parsed?.gameStats || {}),
+      },
+    };
   } catch {
-    return { ...defaultState };
+    return { ...defaultState, gameStats: { ...defaultState.gameStats } };
   }
 }
 

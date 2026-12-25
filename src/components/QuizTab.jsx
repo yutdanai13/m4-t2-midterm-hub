@@ -9,6 +9,7 @@ import {
   Trophy,
   ChevronRight,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 
 function shuffleArray(arr) {
@@ -42,6 +43,7 @@ export default function QuizTab({
   wrongQuestionIds = [],
   onFinishSet,
   onRecordAnswer,
+  onOpenGame,
 }) {
   const [activeRun, setActiveRun] = useState(null);
   const [examMode, setExamMode] = useState('practice'); // 'practice' (instant explain) | 'timed' (exam style)
@@ -236,6 +238,48 @@ export default function QuizTab({
             <Shuffle size={18} />
           </div>
         </button>
+
+        {/* Topic Mini-Game Launcher */}
+        {onOpenGame && (
+          <div
+            className="soft-card"
+            style={{
+              background: 'linear-gradient(135deg, rgba(245,158,11,0.12), rgba(239,68,68,0.10))',
+              borderColor: 'color-mix(in srgb, var(--warning) 32%, transparent)',
+              padding: '14px 16px',
+            }}
+          >
+            <div className="pill-row" style={{ marginBottom: 6 }}>
+              <span className="chip warning">
+                <Zap size={12} /> จำไวเฉพาะบทนี้
+              </span>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: 3 }}>
+              มินิเกมบทนี้: จับคู่คำสำคัญ หรือ Blitz 60 วิ
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-sub)', marginBottom: 10 }}>
+              ฝึกดึงความจำคำสำคัญ สูตร และโจทย์ของบทนี้แบบจับเวลาคอมโบ
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ borderRadius: 13 }}
+                onClick={() => onOpenGame('match')}
+              >
+                จับคู่ไว
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                style={{ borderRadius: 13 }}
+                onClick={() => onOpenGame('blitz')}
+              >
+                Blitz 60 วิ
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Mistake drill */}
         {wrongQuestions.length > 0 && (
