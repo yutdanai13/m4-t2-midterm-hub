@@ -9,6 +9,7 @@ export default function IosTabBar({
   bookmarksCount,
   mistakesCount,
   glassLevel,
+  hidden = false,
   onSelectIndex,
 }) {
   const navRef = useRef(null);
@@ -180,8 +181,11 @@ export default function IosTabBar({
   return (
     <nav
       ref={navRef}
-      className={`bottom-nav ios-tab-bar no-print ${isPressed ? 'is-scrubbing' : ''}`}
+      className={`bottom-nav ios-tab-bar no-print ${isPressed ? 'is-scrubbing' : ''} ${
+        hidden ? 'is-hidden' : ''
+      }`}
       aria-label="เมนูหลัก"
+      aria-hidden={hidden || undefined}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishInteraction}

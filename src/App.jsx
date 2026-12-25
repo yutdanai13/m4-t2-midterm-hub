@@ -1,13 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Home,
-  Bookmark,
-  RotateCcw,
+  Sparkles,
   Moon,
   Sun,
-  Sparkles,
   Droplets,
+  LayoutGrid,
+  X,
 } from 'lucide-react';
 import { SUBJECTS } from './data/index.js';
 import { loadProgress, saveProgress } from './utils/storage.js';
@@ -22,8 +21,13 @@ export default function App() {
   const [progress, setProgress] = useState(() => loadProgress());
   const [route, setRoute] = useState({ page: 'hub', dir: 'fade' });
   const [glassSheetOpen, setGlassSheetOpen] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const [bottomBarExpanded, setBottomBarExpanded] = useState(false);
   const scrollPositionsRef = useRef({});
   const shouldRestoreScrollRef = useRef(false);
+
+  const isFocusPage =
+    route.page === 'topic' || route.page === 'subjectMock' || route.page === 'mistakes';
 
   const getScrollKey = (r) => {
     if (!r) return null;
@@ -47,6 +51,8 @@ export default function App() {
       scrollPositionsRef.current[`subject:${next.subjectId}`] = 0;
     }
     shouldRestoreScrollRef.current = dir === 'pop' || next.page === 'hub';
+    setChromeHidden(false);
+    setBottomBarExpanded(false);
     setRoute({ ...next, dir });
   };
   // route shapes:
@@ -78,6 +84,68 @@ export default function App() {
       return () => cancelAnimationFrame(raf);
     }
   }, [route.page, route.subjectId, route.topicId, route.mode]);
+
+  // Reset collapsed chrome when switching routes/modes or opening glass sheet
+  useEffect(() => {
+    setChromeHidden(false);
+    setBottomBarExpanded(false);
+  }, [route.page, route.subjectId, route.topicId, route.mode]);
+
+  useEffect(() => {
+    if (glassSheetOpen) {
+      setChromeHidden(false);
+    }
+  }, [glassSheetOpen]);
+
+  // Smooth scroll-direction listener to auto-hide bars on study/exam pages
+  useEffect(() => {
+    if (!isFocusPage || glassSheetOpen) {
+      setChromeHidden(false);
+      return;
+    }
+
+    let lastY = Math.max(0, window.scrollY);
+    let accum = 0;
+    let ticking = false;
+
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const y = Math.max(0, window.scrollY);
+        const delta = y - lastY;
+        lastY = y;
+
+        if (y <= 28) {
+          accum = 0;
+          setChromeHidden(false);
+          return;
+        }
+
+        // Ignore sub-pixel jitter
+        if (Math.abs(delta) < 1) return;
+
+        // Reset accumulator on direction change
+        if ((delta > 0 && accum < 0) || (delta < 0 && accum > 0)) {
+          accum = 0;
+        }
+        accum += delta;
+
+        if (accum > 26 && y > 48) {
+          setChromeHidden(true);
+          setBottomBarExpanded(false);
+          accum = 0;
+        } else if (accum < -18) {
+          setChromeHidden(false);
+          accum = 0;
+        }
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [isFocusPage, glassSheetOpen]);
 
   const activeSubject = useMemo(
     () => SUBJECTS.find((s) => s.id === route.subjectId) || null,
@@ -235,11 +303,16 @@ export default function App() {
   }, [activeSubject]);
 
   const totalMistakesCount = allMistakesPool.length;
+  const bottomBarHidden = isFocusPage && !bottomBarExpanded && !glassSheetOpen;
 
   return (
     <>
       <div className="liquid-bg no-print" aria-hidden="true" />
-      <div className="app-shell">
+      <div
+        className={`app-shell ${isFocusPage ? 'focus-mode' : ''} ${
+          chromeHidden ? 'chrome-hidden' : ''
+        } ${bottomBarExpanded ? 'bottom-expanded' : ''}`}
+      >
         <header className="top-bar no-print">
           <div className="top-bar-left">
             {headerInfo.canBack ? (
@@ -360,6 +433,32 @@ export default function App() {
         )}
       </main>
 
+      {isFocusPage && !glassSheetOpen && (
+        <button
+          type="button"
+          className={`focus-menu-orb no-print ${
+            bottomBarExpanded ? 'is-expanded' : ''
+          } ${chromeHidden && !bottomBarExpanded ? 'is-dimmed' : ''}`}
+          onClick={() => {
+            if (bottomBarExpanded) {
+              setBottomBarExpanded(false);
+            } else {
+              setChromeHidden(false);
+              setBottomBarExpanded(true);
+            }
+          }}
+          aria-label={bottomBarExpanded ? 'ซ่อนแถบเมนู' : 'เปิดแถบเมนู'}
+          aria-expanded={bottomBarExpanded}
+          title={bottomBarExpanded ? 'ซ่อนแถบเมนู' : 'เปิดแถบเมนู'}
+        >
+          {bottomBarExpanded ? (
+            <X size={18} strokeWidth={2.3} />
+          ) : (
+            <LayoutGrid size={20} strokeWidth={2.1} />
+          )}
+        </button>
+      )}
+
       <IosTabBar
         activeIndex={
           glassSheetOpen
@@ -373,7 +472,9 @@ export default function App() {
         bookmarksCount={progress.bookmarks.length}
         mistakesCount={totalMistakesCount}
         glassLevel={progress.glassLevel ?? 70}
+        hidden={bottomBarHidden}
         onSelectIndex={(idx) => {
+          setBottomBarExpanded(false);
           if (idx === 0) {
             setGlassSheetOpen(false);
             navigate({ page: 'hub' }, 'pop');
