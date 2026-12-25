@@ -41,7 +41,7 @@ export default function IosTabBar({
   useEffect(() => {
     if (dragRef.current.active || !lensRef.current) return;
     lensRef.current.style.transition =
-      'transform 0.42s cubic-bezier(0.32, 1.36, 0.56, 1), box-shadow 0.25s ease';
+      'transform 0.48s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.3s ease';
     lensRef.current.style.transform = `translate3d(${activeIndex * 100}%, 0, 0) scale(1, 1)`;
   }, [activeIndex]);
 
@@ -69,7 +69,7 @@ export default function IosTabBar({
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(() => {
       if (!lensRef.current) return;
-      lensRef.current.style.transition = 'transform 0.05s linear';
+      lensRef.current.style.transition = 'transform 0.06s linear';
       lensRef.current.style.transform = `translate3d(${xPx.toFixed(1)}px, 0, 0) scale(${(
         1.14 * stretch
       ).toFixed(3)}, 1.22)`;
@@ -169,7 +169,7 @@ export default function IosTabBar({
     // Snap lens smoothly to target slot
     if (lensRef.current) {
       lensRef.current.style.transition =
-        'transform 0.42s cubic-bezier(0.32, 1.36, 0.56, 1), box-shadow 0.25s ease';
+        'transform 0.48s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.3s ease';
       lensRef.current.style.transform = `translate3d(${finalIdx * 100}%, 0, 0) scale(1, 1)`;
     }
 

@@ -26,8 +26,9 @@
   --radius-pill: 999px;
   --max-w: 560px;
 
-  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.25, 1.12, 0.45, 1);
+  --ease-lab-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Dynamic Liquid Glass tokens (driven by applyGlassVariables) */
   --glass-bg-hi: rgba(255, 255, 255, 0.48);
@@ -203,7 +204,7 @@ button {
   border-bottom: 1px solid var(--glass-border);
   box-shadow: inset 0 -1px 0 var(--glass-rim-bot), 0 6px 18px rgba(15, 25, 58, 0.06);
   transform: translate3d(0, 0, 0);
-  transition: transform 0.3s var(--ease-smooth), opacity 0.22s ease;
+  transition: transform 0.46s var(--ease-smooth), opacity 0.36s ease;
 }
 
 .app-shell.focus-mode .top-bar {
@@ -562,7 +563,7 @@ button {
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1.5px 1px var(--glass-rim-top), var(--glass-shadow);
   transform: translate3d(0, 0, 0);
-  transition: transform 0.32s var(--ease-smooth), opacity 0.22s ease;
+  transition: transform 0.46s var(--ease-smooth), opacity 0.36s ease;
 }
 
 .app-shell.chrome-hidden .mode-tabs {
@@ -607,7 +608,7 @@ button {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.50));
   border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.95), 0 4px 12px rgba(79, 110, 247, 0.14);
-  transition: transform 0.42s cubic-bezier(0.32, 1.32, 0.56, 1);
+  transition: transform 0.48s var(--ease-smooth);
   will-change: transform;
 }
 
@@ -688,7 +689,7 @@ button {
 }
 
 .lesson-chevron {
-  transition: transform 0.34s var(--ease-spring);
+  transition: transform 0.42s var(--ease-smooth);
 }
 
 .lesson-chevron.open {
@@ -700,8 +701,8 @@ button {
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows 0.42s var(--ease-smooth),
-    opacity 0.34s var(--ease-smooth);
+    grid-template-rows 0.48s var(--ease-smooth),
+    opacity 0.38s ease;
 }
 
 .accordion-wrap.open {
@@ -1084,7 +1085,7 @@ button {
 .soft-input:focus { border-color: var(--primary); }
 
 .svg-spring {
-  transition: transform 0.44s var(--ease-spring), opacity 0.3s ease;
+  transition: transform 0.44s var(--ease-lab-spring), opacity 0.3s ease;
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -1224,11 +1225,11 @@ button {
     inset 0 1.5px 1px var(--glass-rim-top),
     inset 0 -1px 0 var(--glass-rim-bot),
     0 14px 34px rgba(18, 28, 66, 0.20);
-  transition: transform 0.34s var(--ease-smooth), opacity 0.24s ease;
+  transition: transform 0.46s var(--ease-smooth), opacity 0.36s ease;
 }
 
 .bottom-nav.ios-tab-bar.is-hidden {
-  transform: translate3d(-50%, calc(100% + 28px + env(safe-area-inset-bottom, 0px)), 0) scale(0.94);
+  transform: translate3d(-50%, calc(100% + 28px + env(safe-area-inset-bottom, 0px)), 0) scale(0.96);
   opacity: 0;
   pointer-events: none;
 }
@@ -1264,7 +1265,7 @@ button {
     inset 0 -2px 4px rgba(100, 140, 220, 0.22),
     0 10px 26px rgba(18, 28, 66, 0.18);
   transform: translate3d(0, 0, 0) scale(1);
-  transition: transform 0.34s var(--ease-spring), opacity 0.24s ease, box-shadow 0.24s ease;
+  transition: transform 0.46s var(--ease-smooth), opacity 0.36s ease, box-shadow 0.3s ease;
 }
 
 [data-theme='dark'] .focus-menu-orb {
@@ -1405,7 +1406,7 @@ button {
   align-items: flex-end;
   justify-content: center;
   padding: 14px;
-  animation: fadeBackdrop 0.2s ease backwards;
+  animation: fadeBackdrop 0.3s ease backwards;
 }
 
 @keyframes fadeBackdrop {
@@ -1422,7 +1423,7 @@ button {
   -webkit-backdrop-filter: blur(22px) saturate(200%);
   border: 1px solid rgba(255, 255, 255, 0.82);
   box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.94), 0 22px 52px rgba(15, 23, 54, 0.26);
-  animation: sheetUp 0.34s var(--ease-spring) backwards;
+  animation: sheetUp 0.44s var(--ease-smooth) backwards;
 }
 
 [data-theme='dark'] .glass-sheet {
@@ -1432,8 +1433,8 @@ button {
 }
 
 @keyframes sheetUp {
-  from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.96); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 20px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .glass-preset-grid {
@@ -1554,10 +1555,10 @@ button {
 .glass-preset-btn,
 .backdrop-swatch {
   transition:
-    transform 0.28s var(--ease-spring),
-    background-color 0.22s ease,
-    border-color 0.22s ease,
-    color 0.2s ease;
+    transform 0.32s var(--ease-smooth),
+    background-color 0.26s ease,
+    border-color 0.26s ease,
+    color 0.24s ease;
 }
 
 @media (hover: hover) {
@@ -1579,36 +1580,36 @@ button {
 .sub-tab:active,
 .glass-preset-btn:active,
 .backdrop-swatch:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .subject-card:active,
 .topic-card:active,
 .quiz-set-card:active,
 .choice-btn:active {
-  transform: scale(0.975);
+  transform: scale(0.985);
 }
 
-/* ===== Silky iOS Directional Page Transitions (No persistent will-change!) ===== */
+/* ===== Calm iOS Directional Page Transitions (No persistent will-change!) ===== */
 @keyframes iosPushIn {
-  0% { opacity: 0; transform: translate3d(28px, 0, 0); }
+  0% { opacity: 0; transform: translate3d(10px, 0, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes iosPopIn {
-  0% { opacity: 0; transform: translate3d(-28px, 0, 0); }
+  0% { opacity: 0; transform: translate3d(-10px, 0, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes iosSoftFade {
-  0% { opacity: 0; transform: translate3d(0, 12px, 0); }
+  0% { opacity: 0; transform: translate3d(0, 6px, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-.view-push { animation: iosPushIn 0.4s var(--ease-smooth) backwards; }
-.view-pop { animation: iosPopIn 0.4s var(--ease-smooth) backwards; }
-.view-enter { animation: iosSoftFade 0.36s var(--ease-smooth) backwards; }
-.pop-enter { animation: iosSoftFade 0.32s var(--ease-smooth) backwards; }
+.view-push { animation: iosPushIn 0.48s var(--ease-smooth) backwards; }
+.view-pop { animation: iosPopIn 0.48s var(--ease-smooth) backwards; }
+.view-enter { animation: iosSoftFade 0.44s var(--ease-smooth) backwards; }
+.pop-enter { animation: iosSoftFade 0.4s var(--ease-smooth) backwards; }
 
 /* Print Cheat Sheet Mode */
 @media print {

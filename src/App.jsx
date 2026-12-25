@@ -117,7 +117,7 @@ export default function App() {
         const delta = y - lastY;
         lastY = y;
 
-        if (y <= 28) {
+        if (y <= 32) {
           accum = 0;
           setChromeHidden(false);
           return;
@@ -132,11 +132,11 @@ export default function App() {
         }
         accum += delta;
 
-        if (accum > 26 && y > 48) {
+        if (accum > 44 && y > 64) {
           setChromeHidden(true);
           setBottomBarExpanded(false);
           accum = 0;
-        } else if (accum < -18) {
+        } else if (accum < -32) {
           setChromeHidden(false);
           accum = 0;
         }
