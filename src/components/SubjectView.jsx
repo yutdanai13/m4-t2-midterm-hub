@@ -38,7 +38,7 @@ export default function SubjectView({
         <p className="hero-desc" style={{ marginBottom: 14 }}>
           {subject.description}
         </p>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="subject-hero-actions">
           <button
             className="btn"
             style={{
@@ -73,6 +73,7 @@ export default function SubjectView({
         <h2 className="section-title">เลือกเนื้อหาที่ต้องการติว ({subject.topics.length} บท)</h2>
       </div>
 
+      <div className="topic-grid">
       {subject.topics.map((topic, idx) => {
         const isReviewed = progress.reviewedTopics.includes(topic.id);
         const isSummaryRead = progress.summaryRead.includes(topic.id);
@@ -129,7 +130,7 @@ export default function SubjectView({
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, 1fr)',
                 gap: 8,
-                marginTop: 2,
+                marginTop: 'auto',
               }}
             >
               <button
@@ -157,6 +158,7 @@ export default function SubjectView({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }

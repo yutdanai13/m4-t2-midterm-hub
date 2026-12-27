@@ -120,32 +120,36 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
   );
 
   return (
-    <div>
-      {/* Interactive Lab Section */}
-      <div className="lab-shell">
-        <div className="lab-badge-row">
-          <span className="chip primary">
-            <Sliders size={13} /> Interactive Lab เล่นให้เห็นภาพจริง
-          </span>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            ลองปรับค่าได้เลย
-          </span>
+    <div className="review-split-layout">
+      {/* Interactive Lab Column (sticky on desktop >= 1140px) */}
+      <aside className="review-lab-col">
+        <div className="lab-shell">
+          <div className="lab-badge-row">
+            <span className="chip primary">
+              <Sliders size={13} /> Interactive Lab เล่นให้เห็นภาพจริง
+            </span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              ลองปรับค่าได้เลย
+            </span>
+          </div>
+          <LabErrorBoundary labId={topic.labId}>
+            <Suspense
+              fallback={
+                <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-sub)', fontSize: '0.86rem' }}>
+                  กำลังโหลด Interactive Lab...
+                </div>
+              }
+            >
+              <LabRenderer labId={topic.labId} />
+            </Suspense>
+          </LabErrorBoundary>
         </div>
-        <LabErrorBoundary labId={topic.labId}>
-          <Suspense
-            fallback={
-              <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-sub)', fontSize: '0.86rem' }}>
-                กำลังโหลด Interactive Lab...
-              </div>
-            }
-          >
-            <LabRenderer labId={topic.labId} />
-          </Suspense>
-        </LabErrorBoundary>
-      </div>
+      </aside>
 
-      {/* Lesson Controls */}
-      <div className="section-head" style={{ marginTop: 8 }}>
+      {/* Lessons Column */}
+      <section className="review-lessons-col">
+        {/* Lesson Controls */}
+        <div className="section-head" style={{ marginTop: 8 }}>
         <div>
           <h2 className="section-title">เนื้อหาละเอียด ({topic.lessons.length} หัวข้อ)</h2>
           <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
@@ -443,6 +447,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
           ไปต่อ: อ่านสรุป &amp; โพยจดเข้าห้องสอบ →
         </button>
       </div>
+      </section>
     </div>
   );
 }

@@ -183,6 +183,7 @@ export default function SummaryTab({
             </div>
           )}
 
+          <div className="summary-overview-grid">
           {topic.summary.overview.map((sec, idx) => {
             const secKey = `sec-${idx}`;
             const isSecPlaying = speakingKey === secKey;
@@ -219,6 +220,7 @@ export default function SummaryTab({
               </div>
             );
           })}
+          </div>
 
           {topic.summary.compareTable && (
             <div className="soft-card">
@@ -337,6 +339,7 @@ export default function SummaryTab({
             )}
           </div>
 
+          <div className="cheat-grid">
           {topic.summary.cheatSheet.map((card, idx) => {
             const bmKey = `${topic.id}::${idx}`;
             const isBookmarked = bookmarks.includes(bmKey);
@@ -429,6 +432,7 @@ export default function SummaryTab({
               </div>
             );
           })}
+          </div>
 
           <button
             className="btn btn-primary btn-full no-print"

@@ -161,6 +161,7 @@ export default function QuizTab({
           <h2 className="section-title">เลือกชุดข้อสอบ ({topic.quizSets.length} ชุด + สุ่มวน)</h2>
         </div>
 
+        <div className="quiz-lobby-grid">
         {topic.quizSets.map((set, i) => {
           const rec = quizScores[`${topic.id}::${set.id}`];
           return (
@@ -280,6 +281,7 @@ export default function QuizTab({
             </div>
           </div>
         )}
+        </div>
 
         {/* Mistake drill */}
         {wrongQuestions.length > 0 && (
@@ -415,7 +417,7 @@ export default function QuizTab({
   const pctDone = ((activeRun.index + 1) / activeRun.questions.length) * 100;
 
   return (
-    <div>
+    <div className="quiz-focus-wrap">
       <div className="soft-card" style={{ padding: '13px 16px' }}>
         <div
           style={{
@@ -452,6 +454,7 @@ export default function QuizTab({
           {curQ.q}
         </div>
 
+        <div className="choices-grid">
         {curQ.displayChoices.map((choiceText, ci) => {
           let cls = 'choice-btn';
           if (showFeedbackNow) {
@@ -474,6 +477,7 @@ export default function QuizTab({
             </button>
           );
         })}
+        </div>
 
         {showFeedbackNow && (
           <div className="explain-box pop-enter">

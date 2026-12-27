@@ -7,6 +7,9 @@ import {
   Droplets,
   LayoutGrid,
   X,
+  BookOpen,
+  FileText,
+  ClipboardCheck,
 } from 'lucide-react';
 import { SUBJECTS } from './data/index.js';
 import { loadProgress, saveProgress } from './utils/storage.js';
@@ -17,6 +20,7 @@ import { BookmarksView, MixedExamView } from './components/ExtraViews.jsx';
 import MemoryGameView from './components/MemoryGameView.jsx';
 import GlassSheet, { applyGlassVariables } from './components/GlassSheet.jsx';
 import IosTabBar from './components/IosTabBar.jsx';
+import DesktopSidebar from './components/DesktopSidebar.jsx';
 import { stopSpeech } from './utils/speech.js';
 
 export default function App() {
@@ -66,6 +70,7 @@ export default function App() {
   // { page: 'subject', subjectId }
   // { page: 'topic', subjectId, topicId, mode: 'review' | 'summary' | 'quiz' }
   // { page: 'subjectMock', subjectId }
+  // { page: 'game', subjectId, topicId, gameMode }
   // { page: 'bookmarks' }
   // { page: 'mistakes' }
 
@@ -103,7 +108,7 @@ export default function App() {
     }
   }, [glassSheetOpen]);
 
-  // Smooth scroll-direction listener to auto-hide bars on study/exam pages
+  // Smooth scroll-direction listener to auto-hide bars on mobile study/exam pages
   useEffect(() => {
     if (!isFocusPage || glassSheetOpen) {
       setChromeHidden(false);
@@ -115,6 +120,10 @@ export default function App() {
     let ticking = false;
 
     const onScroll = () => {
+      if (window.innerWidth >= 900) {
+        setChromeHidden(false);
+        return;
+      }
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
@@ -289,7 +298,7 @@ export default function App() {
     if (route.page === 'topic' && activeSubject && activeTopic) {
       return {
         title: activeTopic.title,
-        subtitle: `${activeSubject.name} • เลือกโหมดด้านล่าง`,
+        subtitle: `${activeSubject.name} • ทบทวน / สรุป / ทดสอบ`,
         canBack: true,
       };
     }
@@ -357,49 +366,102 @@ export default function App() {
   return (
     <>
       <div className="liquid-bg no-print" aria-hidden="true" />
-      <div
-        className={`app-shell ${isFocusPage ? 'focus-mode' : ''} ${
-          chromeHidden ? 'chrome-hidden' : ''
-        } ${bottomBarExpanded ? 'bottom-expanded' : ''}`}
-      >
-        <header className="top-bar no-print">
-          <div className="top-bar-left">
-            {headerInfo.canBack ? (
-              <button className="icon-btn" onClick={goBack} aria-label="ย้อนกลับ">
-                <ArrowLeft size={20} />
-              </button>
-            ) : (
-              <div
-                className="icon-btn"
-                style={{
-                  background: 'linear-gradient(135deg, #4b6bfb, #a855f7)',
-                  color: '#fff',
-                  border: 'none',
-                }}
-              >
-                <Sparkles size={19} />
+      <div className="desktop-frame">
+        <DesktopSidebar
+          subjects={SUBJECTS}
+          route={route}
+          progress={progress}
+          totalMistakesCount={totalMistakesCount}
+          onNavigate={navigate}
+          onOpenGame={openGame}
+          onOpenGlass={() => setGlassSheetOpen(true)}
+          onToggleTheme={toggleTheme}
+        />
+        <div
+          className={`app-shell ${isFocusPage ? 'focus-mode' : ''} ${
+            chromeHidden ? 'chrome-hidden' : ''
+          } ${bottomBarExpanded ? 'bottom-expanded' : ''}`}
+        >
+          <header className="top-bar no-print">
+            <div className="top-bar-left">
+              {headerInfo.canBack ? (
+                <button className="icon-btn" onClick={goBack} aria-label="ย้อนกลับ">
+                  <ArrowLeft size={20} />
+                </button>
+              ) : (
+                <div
+                  className="icon-btn mobile-brand-icon"
+                  style={{
+                    background: 'linear-gradient(135deg, #4b6bfb, #a855f7)',
+                    color: '#fff',
+                    border: 'none',
+                  }}
+                >
+                  <Sparkles size={19} />
+                </div>
+              )}
+              <div className="top-title-wrap">
+                <h1 className="top-title">{headerInfo.title}</h1>
+                <p className="top-subtitle">{headerInfo.subtitle}</p>
+              </div>
+            </div>
+
+            {route.page === 'topic' && (
+              <div className="desktop-topbar-modes" role="tablist" aria-label="สลับโหมดการเรียน">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={route.mode === 'review'}
+                  className={`desktop-mode-btn ${route.mode === 'review' ? 'active' : ''}`}
+                  onClick={() => {
+                    stopSpeech();
+                    setRoute((r) => ({ ...r, mode: 'review' }));
+                  }}
+                >
+                  <BookOpen size={15} /> ทบทวน
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={route.mode === 'summary'}
+                  className={`desktop-mode-btn ${route.mode === 'summary' ? 'active' : ''}`}
+                  onClick={() => {
+                    stopSpeech();
+                    setRoute((r) => ({ ...r, mode: 'summary' }));
+                  }}
+                >
+                  <FileText size={15} /> สรุป/โพย
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={route.mode === 'quiz'}
+                  className={`desktop-mode-btn ${route.mode === 'quiz' ? 'active' : ''}`}
+                  onClick={() => {
+                    stopSpeech();
+                    setRoute((r) => ({ ...r, mode: 'quiz' }));
+                  }}
+                >
+                  <ClipboardCheck size={15} /> ทดสอบ
+                </button>
               </div>
             )}
-            <div className="top-title-wrap">
-              <h1 className="top-title">{headerInfo.title}</h1>
-              <p className="top-subtitle">{headerInfo.subtitle}</p>
+
+            <div className="mobile-topbar-actions">
+              <button
+                className="icon-btn"
+                onClick={() => setGlassSheetOpen(true)}
+                aria-label="ปรับระดับความใส Liquid Glass"
+                title="ปรับระดับความใส Liquid Glass"
+                style={{ color: 'var(--primary)' }}
+              >
+                <Droplets size={19} />
+              </button>
+              <button className="icon-btn" onClick={toggleTheme} aria-label="สลับโหมดสี">
+                {progress.theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+              </button>
             </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              className="icon-btn"
-              onClick={() => setGlassSheetOpen(true)}
-              aria-label="ปรับระดับความใส Liquid Glass"
-              title="ปรับระดับความใส Liquid Glass"
-              style={{ color: 'var(--primary)' }}
-            >
-              <Droplets size={19} />
-            </button>
-            <button className="icon-btn" onClick={toggleTheme} aria-label="สลับโหมดสี">
-              {progress.theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
-            </button>
-          </div>
-        </header>
+          </header>
 
       <main
         key={`${route.page}-${route.subjectId || ''}-${route.topicId || ''}`}
@@ -558,6 +620,9 @@ export default function App() {
         }}
       />
 
+        </div>
+      </div>
+
       {glassSheetOpen && (
         <GlassSheet
           glassLevel={progress.glassLevel ?? 70}
@@ -569,7 +634,6 @@ export default function App() {
           onClose={() => setGlassSheetOpen(false)}
         />
       )}
-    </div>
     </>
   );
 }

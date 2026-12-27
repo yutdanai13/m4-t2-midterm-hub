@@ -57,31 +57,70 @@ export default function HubView({
 
   return (
     <div className="page-pad">
-      <section className="hero-card">
-        <div className="hero-badge">
-          <Sparkles size={14} /> ม.4 เทอม 2 • สอบกลางภาค
-        </div>
-        <h1 className="hero-title">คลังติวสอบฉบับพกพา</h1>
-        <p className="hero-desc">
-          เลือกวิชาที่อยากติว มีทั้งทบทวนพร้อม Interactive Lab สรุปจดเข้าห้องสอบ และข้อสอบหลายชุดวนทำได้เรื่อยๆ
-        </p>
-        <div className="hero-stats">
-          <div className="hero-stat">
-            <div className="hero-stat-val">
-              {stats.reviewed}/{stats.totalTopics}
+      <div className="hub-top-grid">
+        <section className="hero-card">
+          <div className="hero-badge">
+            <Sparkles size={14} /> ม.4 เทอม 2 • สอบกลางภาค
+          </div>
+          <h1 className="hero-title">คลังติวสอบฉบับพกพา</h1>
+          <p className="hero-desc">
+            เลือกวิชาที่อยากติว มีทั้งทบทวนพร้อม Interactive Lab สรุปจดเข้าห้องสอบ และข้อสอบหลายชุดวนทำได้เรื่อยๆ
+          </p>
+          <div className="hero-stats">
+            <div className="hero-stat">
+              <div className="hero-stat-val">
+                {stats.reviewed}/{stats.totalTopics}
+              </div>
+              <div className="hero-stat-lbl">บทที่ทบทวนแล้ว</div>
             </div>
-            <div className="hero-stat-lbl">บทที่ทบทวนแล้ว</div>
+            <div className="hero-stat">
+              <div className="hero-stat-val">{stats.totalQuestions}+</div>
+              <div className="hero-stat-lbl">คลังข้อสอบ</div>
+            </div>
+            <div className="hero-stat">
+              <div className="hero-stat-val">{stats.completedSets}</div>
+              <div className="hero-stat-lbl">ชุดที่ลองทำ</div>
+            </div>
           </div>
-          <div className="hero-stat">
-            <div className="hero-stat-val">{stats.totalQuestions}+</div>
-            <div className="hero-stat-lbl">คลังข้อสอบ</div>
+        </section>
+
+        {onOpenGame && !query.trim() && (
+          <div className="soft-card hub-game-banner">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+              <div>
+                <span className="chip warning" style={{ marginBottom: 5 }}>
+                  <Zap size={12} /> Active Recall Arena
+                </span>
+                <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>
+                  มินิเกมจำไว &amp; Blitz 60 วิ
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-sub)', marginTop: 2 }}>
+                  สถิติสูงสุด: จับคู่ {progress.gameStats?.bestMatchScore || 0} • Blitz{' '}
+                  {progress.gameStats?.bestBlitzScore || 0}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ borderRadius: 14 }}
+                onClick={() => onOpenGame('all', null, 'match')}
+              >
+                <Layers size={15} /> จับคู่ไว
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                style={{ borderRadius: 14 }}
+                onClick={() => onOpenGame('all', null, 'blitz')}
+              >
+                <Zap size={15} /> Blitz 60 วิ
+              </button>
+            </div>
           </div>
-          <div className="hero-stat">
-            <div className="hero-stat-val">{stats.completedSets}</div>
-            <div className="hero-stat-lbl">ชุดที่ลองทำ</div>
-          </div>
-        </div>
-      </section>
+        )}
+      </div>
 
       <div className="search-box">
         <Search size={18} color="var(--text-muted)" />
@@ -104,68 +143,33 @@ export default function HubView({
               ไม่พบบทเรียนที่ตรงกับ "{query}" ลองค้นคำสั้นลง เช่น "โมล" หรือ "กราฟ"
             </div>
           ) : (
-            searchResults.map(({ subject, topic }) => (
-              <button
-                key={topic.id}
-                className="topic-card"
-                onClick={() => onSelectTopic(subject.id, topic.id, 'review')}
-              >
-                <div className="topic-card-top">
-                  <div>
-                    <span
-                      className="chip"
-                      style={{ background: subject.softColor, color: subject.accent, marginBottom: 6 }}
-                    >
-                      {subject.emoji} {subject.name}
-                    </span>
-                    <h3 className="topic-card-title">{topic.title}</h3>
-                    <p className="topic-card-sub">{topic.subtitle}</p>
+            <div className="topic-grid">
+              {searchResults.map(({ subject, topic }) => (
+                <button
+                  key={topic.id}
+                  className="topic-card"
+                  onClick={() => onSelectTopic(subject.id, topic.id, 'review')}
+                >
+                  <div className="topic-card-top">
+                    <div>
+                      <span
+                        className="chip"
+                        style={{ background: subject.softColor, color: subject.accent, marginBottom: 6 }}
+                      >
+                        {subject.emoji} {subject.name}
+                      </span>
+                      <h3 className="topic-card-title">{topic.title}</h3>
+                      <p className="topic-card-sub">{topic.subtitle}</p>
+                    </div>
+                    <ChevronRight size={20} color="var(--text-muted)" />
                   </div>
-                  <ChevronRight size={20} color="var(--text-muted)" />
-                </div>
-              </button>
-            ))
+                </button>
+              ))}
+            </div>
           )}
         </div>
       ) : (
         <>
-          {onOpenGame && (
-            <div className="soft-card hub-game-banner">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
-                <div>
-                  <span className="chip warning" style={{ marginBottom: 5 }}>
-                    <Zap size={12} /> Active Recall Arena
-                  </span>
-                  <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>
-                    มินิเกมจำไว &amp; Blitz 60 วิ
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-sub)', marginTop: 2 }}>
-                    สถิติสูงสุด: จับคู่ {progress.gameStats?.bestMatchScore || 0} • Blitz{' '}
-                    {progress.gameStats?.bestBlitzScore || 0}
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  style={{ borderRadius: 14 }}
-                  onClick={() => onOpenGame('all', null, 'match')}
-                >
-                  <Layers size={15} /> จับคู่ไว
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  style={{ borderRadius: 14 }}
-                  onClick={() => onOpenGame('all', null, 'blitz')}
-                >
-                  <Zap size={15} /> Blitz 60 วิ
-                </button>
-              </div>
-            </div>
-          )}
-
           {(progress.bookmarks.length > 0 || stats.totalWrong > 0) && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
               <button
@@ -296,7 +300,7 @@ export default function HubView({
             <div style={{ fontWeight: 700, fontSize: '0.94rem', marginBottom: 8 }}>
               วิธีใช้เว็บติวนี้ให้ได้คะแนนปัง
             </div>
-            <div style={{ display: 'grid', gap: 8, fontSize: '0.84rem', color: 'var(--text-sub)' }}>
+            <div className="hub-tips-grid">
               <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
                 <Sliders size={16} color="var(--primary)" />
                 <span>
