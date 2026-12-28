@@ -3,12 +3,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BookMarked,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   Gauge,
-  LayoutGrid,
   Layers,
   ListChecks,
   PenTool,
@@ -20,9 +21,15 @@ import {
 } from 'lucide-react';
 import LessonLabRenderer from './labs/lessonLabs/LessonLabRenderer.jsx';
 import {
+  LessonConceptMapSvg,
+  LessonFlowDiagramSvg,
+  buildLessonFlowModel,
+} from './LessonVisualDiagram.jsx';
+import {
   RichStudyText,
   buildLessonSlides,
   parseConceptCard,
+  shortenLabel,
 } from '../utils/studyFormatter.jsx';
 import { extractEnglishSentences } from '../utils/speech.js';
 
@@ -61,11 +68,9 @@ export class ChunkErrorBoundary extends React.Component {
 
 const SLIDE_ICONS = {
   sparkles: Sparkles,
-  layers: Layers,
-  book: BookMarked,
   sliders: Sliders,
+  layers: Layers,
   pen: PenTool,
-  alert: AlertTriangle,
 };
 
 const LEVEL_CHIP_CLASS = {
@@ -74,195 +79,186 @@ const LEVEL_CHIP_CLASS = {
   แนวข้อสอบ: 'danger',
 };
 
-function ConceptCardsBlock({ paragraphs, startIdx = 0, keyBoxes = [], enSamples = [], speakingKey, lessonId, speechReady, onToggleSpeak }) {
-  const parsedCards = useMemo(
-    () => paragraphs.map((p, i) => parseConceptCard(p, startIdx + i)),
-    [paragraphs, startIdx]
-  );
+/**
+ * Ultra-short bite-sized text snippet card.
+ * Shows ONLY a 1–2 line punchy takeaway by default so text NEVER overwhelms visuals;
+ * full academic explanation stays 1 tap away via "อ่านเพิ่ม ↓".
+ */
+function CompactConceptSnippet({
+  card,
+  cardKey,
+  expanded,
+  onToggleExpand,
+}) {
+  if (!card) return null;
+  const hasEnum = card.enumItems?.length > 0;
+  const hasMore = hasEnum ? card.enumItems.length > 0 : card.bullets?.length > 0;
+  const leadText = hasEnum ? card.intro : card.shortLead || card.lead;
 
   return (
-    <div className="story-section-stack">
-      {keyBoxes?.length > 0 && (
-        <div className="story-formula-strip">
-          {keyBoxes.map((box, i) => (
-            <div key={i} className="story-formula-banner">
-              <div className="formula-label">{box.label}</div>
-              <div className="formula-text">{box.formula}</div>
-              {box.note && <div className="formula-note">{box.note}</div>}
-            </div>
-          ))}
-        </div>
+    <div className={`compact-text-block ${expanded ? 'is-expanded' : ''}`}>
+      <div className="compact-text-top">
+        <span className="concept-kicker">{card.kicker}</span>
+        {hasMore && (
+          <button
+            type="button"
+            className="compact-expand-btn no-print"
+            onClick={() => onToggleExpand(cardKey)}
+            aria-expanded={expanded}
+          >
+            {expanded ? (
+              <>
+                ย่อให้สั้น <ChevronUp size={13} />
+              </>
+            ) : (
+              <>
+                {hasEnum
+                  ? `ดูครบ ${card.enumItems.length} ข้อย่อย`
+                  : `อ่านเพิ่ม (+${card.bullets.length})`}
+                <ChevronDown size={13} />
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {card.title && <h4 className="concept-card-title">{card.title}</h4>}
+
+      {leadText && (
+        <p className="compact-lead-text">
+          <RichStudyText text={leadText} />
+        </p>
       )}
 
-      {parsedCards.length > 0 && (
-        <div
-          className={`concept-cards-grid ${parsedCards.length === 1 ? 'is-single' : ''}`}
-        >
-          {parsedCards.map((card, ci) => (
-            <div
-              key={`${lessonId}-c-${startIdx + ci}`}
-              className={`concept-card ${card.enumItems.length > 0 ? 'is-wide' : ''}`}
+      {hasEnum && !expanded && (
+        <div className="compact-enum-chips">
+          {card.enumItems.map((it) => (
+            <button
+              key={it.num}
+              type="button"
+              className="compact-enum-chip"
+              onClick={() => onToggleExpand(cardKey)}
             >
-              <div className="concept-card-head">
-                <span className="concept-kicker">{card.kicker}</span>
-                {card.title && <h4 className="concept-card-title">{card.title}</h4>}
-              </div>
+              <span className="compact-enum-dot">{it.num}</span>
+              <span>{it.lead || shortenLabel(it.detail, 26)}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
-              {card.enumItems.length > 0 ? (
-                <>
-                  {card.intro && (
-                    <p className="concept-lead">
-                      <RichStudyText text={card.intro} />
-                    </p>
-                  )}
-                  <div className="story-enum-grid">
-                    {card.enumItems.map((item) => (
-                      <div key={item.num} className="story-enum-tile">
-                        <span className="story-enum-num">{item.num}</span>
-                        <div className="story-enum-body">
-                          {item.lead && (
-                            <div className="story-enum-lead">
-                              <RichStudyText text={item.lead} />
-                            </div>
-                          )}
-                          {item.detail && (
-                            <div className="story-enum-detail">
-                              <RichStudyText text={item.detail} />
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+      {expanded && hasEnum && (
+        <div className="story-enum-grid" style={{ marginTop: 4 }}>
+          {card.enumItems.map((item) => (
+            <div key={item.num} className="story-enum-tile">
+              <span className="story-enum-num">{item.num}</span>
+              <div className="story-enum-body">
+                {item.lead && (
+                  <div className="story-enum-lead">
+                    <RichStudyText text={item.lead} />
                   </div>
-                </>
-              ) : (
-                <>
-                  {card.lead && (
-                    <p className="concept-lead">
-                      <RichStudyText text={card.lead} />
-                    </p>
-                  )}
-                  {card.bullets.length > 0 && (
-                    <ul className="concept-bullets">
-                      {card.bullets.map((b, bi) => (
-                        <li key={bi} className="concept-bullet-item">
-                          <RichStudyText text={b} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
+                )}
+                {item.detail && (
+                  <div className="story-enum-detail">
+                    <RichStudyText text={item.detail} />
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>
       )}
 
-      {speechReady && enSamples.length > 0 && (
-        <div className="en-audio-box no-print">
-          <div className="lesson-subblock-head" style={{ marginBottom: 6 }}>
-            <Volume2 size={14} color="var(--primary)" />
-            <span>กดฟังออกเสียงประโยคตัวอย่าง (EN)</span>
-          </div>
-          <div className="en-audio-row" style={{ marginTop: 0 }}>
-            {enSamples.map((sent, si) => {
-              const enKey = `les-en-${lessonId}-${startIdx}-${si}`;
-              const playingEn = speakingKey === enKey;
-              return (
-                <button
-                  key={enKey}
-                  type="button"
-                  className={`en-audio-pill ${playingEn ? 'playing' : ''}`}
-                  onClick={() => onToggleSpeak(enKey, [{ text: sent, lang: 'en-US' }], 0.92)}
-                >
-                  {playingEn ? <Square size={11} /> : <Volume2 size={12} />}
-                  <span>{sent}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      {expanded && !hasEnum && card.bullets?.length > 0 && (
+        <ul className="concept-bullets" style={{ marginTop: 4 }}>
+          {card.bullets.map((b, bi) => (
+            <li key={bi} className="concept-bullet-item">
+              <RichStudyText text={b} />
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
 }
 
-function TermsAndTableBlock({ keyTerms = [], miniTable = null, hideTermDefs, onToggleHideDefs, flippedTerms, onFlipTerm }) {
+function FormulaStripBlock({ keyBoxes = [] }) {
+  if (!keyBoxes?.length) return null;
   return (
-    <div className="story-section-stack">
-      {keyTerms.length > 0 && (
-        <div className="terms-panel">
-          <div className="terms-panel-head">
-            <div className="lesson-subblock-head" style={{ marginBottom: 0 }}>
-              <BookMarked size={15} color="var(--primary)" />
-              <span>นิยาม &amp; คำสำคัญ ({keyTerms.length} คำ)</span>
-            </div>
-            <button
-              type="button"
-              className={`chip no-print ${hideTermDefs ? 'primary' : ''}`}
-              onClick={onToggleHideDefs}
-            >
-              {hideTermDefs ? <Eye size={12} /> : <EyeOff size={12} />}
-              {hideTermDefs ? 'เฉลยทั้งหมด' : 'ทายความหมาย'}
-            </button>
-          </div>
-          <div className="term-card-grid">
-            {keyTerms.map((item, i) => {
-              const isHidden = hideTermDefs && !flippedTerms[i];
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className={`term-flash-card ${isHidden ? 'is-hidden' : ''}`}
-                  aria-pressed={hideTermDefs ? !isHidden : undefined}
-                  onClick={() => hideTermDefs && onFlipTerm(i)}
-                >
-                  <div className="term-flash-name">{item.term}</div>
-                  <div className={`term-flash-def ${isHidden ? 'is-blurred' : ''}`}>
-                    <RichStudyText text={item.def} />
-                  </div>
-                  {isHidden && (
-                    <span className="term-flash-hint">แตะเพื่อดูคำอธิบาย</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+    <div className="story-formula-strip">
+      {keyBoxes.map((box, i) => (
+        <div key={i} className="story-formula-banner">
+          <div className="formula-label">{box.label}</div>
+          <div className="formula-text">{box.formula}</div>
+          {box.note && <div className="formula-note">{box.note}</div>}
         </div>
-      )}
+      ))}
+    </div>
+  );
+}
 
-      {miniTable && (
-        <div className="mini-table-box" style={{ margin: 0 }}>
-          {miniTable.title && (
-            <div className="lesson-subblock-head">
-              <Table2 size={15} color="var(--primary)" />
-              <span>{miniTable.title}</span>
-            </div>
-          )}
-          <div className="compare-table-wrap" style={{ margin: '6px 0 0' }}>
-            <table className="compare-table">
-              <thead>
-                <tr>
-                  {miniTable.headers.map((h, hi) => (
-                    <th key={hi}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {miniTable.rows.map((row, ri) => (
-                  <tr key={ri}>
-                    {row.map((cell, ci) => (
-                      <td key={ci} style={ci === 0 ? { fontWeight: 700 } : undefined}>
-                        {cell}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+function EnAudioBlock({ paragraphs = [], startIdx = 0, lessonId, isEnglishSubject, speechReady, speakingKey, onToggleSpeak }) {
+  if (!speechReady || !isEnglishSubject) return null;
+  const enSamples = extractEnglishSentences(paragraphs.join('\n'));
+  if (!enSamples.length) return null;
+  return (
+    <div className="en-audio-box no-print" style={{ margin: 0 }}>
+      <div className="lesson-subblock-head" style={{ marginBottom: 6 }}>
+        <Volume2 size={14} color="var(--primary)" />
+        <span>กดฟังออกเสียงประโยคตัวอย่าง (EN)</span>
+      </div>
+      <div className="en-audio-row" style={{ marginTop: 0 }}>
+        {enSamples.map((sent, si) => {
+          const enKey = `les-en-${lessonId}-${startIdx}-${si}`;
+          const playingEn = speakingKey === enKey;
+          return (
+            <button
+              key={enKey}
+              type="button"
+              className={`en-audio-pill ${playingEn ? 'playing' : ''}`}
+              onClick={() => onToggleSpeak(enKey, [{ text: sent, lang: 'en-US' }], 0.92)}
+            >
+              {playingEn ? <Square size={11} /> : <Volume2 size={12} />}
+              <span>{sent}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MiniTableBlock({ miniTable }) {
+  if (!miniTable) return null;
+  return (
+    <div className="mini-table-box" style={{ margin: 0 }}>
+      {miniTable.title && (
+        <div className="lesson-subblock-head">
+          <Table2 size={15} color="var(--primary)" />
+          <span>{miniTable.title}</span>
         </div>
       )}
+      <div className="compare-table-wrap" style={{ margin: '6px 0 0' }}>
+        <table className="compare-table">
+          <thead>
+            <tr>
+              {miniTable.headers.map((h, hi) => (
+                <th key={hi}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {miniTable.rows.map((row, ri) => (
+              <tr key={ri}>
+                {row.map((cell, ci) => (
+                  <td key={ci} style={ci === 0 ? { fontWeight: 700 } : undefined}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -294,20 +290,25 @@ function LabCardBlock({ subjectId, lessonId, accentColor }) {
   );
 }
 
-function ExamplesBlock({
+function PracticeAndTrapBlock({
   lessonId,
   stepGuide,
   workedExamples = [],
+  pitfall,
   revealedExamples,
   onToggleExample,
+  isDone,
+  hasNextLesson,
+  onCompleteLesson,
   isEnglishSubject,
   speechReady,
   speakingKey,
   onToggleSpeak,
+  showStepGuide = false,
 }) {
   return (
     <div className="story-section-stack">
-      {stepGuide && (
+      {showStepGuide && stepGuide && (
         <div className="step-guide-box" style={{ margin: 0 }}>
           <div className="lesson-subblock-head">
             <ListChecks size={15} color="var(--success)" />
@@ -390,21 +391,17 @@ function ExamplesBlock({
           </div>
         );
       })}
-    </div>
-  );
-}
 
-function PitfallSpotlightBlock({ pitfall, isDone, hasNextLesson, onCompleteLesson }) {
-  return (
-    <div className="story-section-stack">
-      <div className="story-pitfall-spotlight">
-        <div className="story-pitfall-badge">
-          <AlertTriangle size={16} /> ระวังจุดหลอกออกสอบ
+      {pitfall && (
+        <div className="story-pitfall-spotlight">
+          <div className="story-pitfall-badge">
+            <AlertTriangle size={15} /> ระวังจุดหลอกออกสอบ
+          </div>
+          <div className="story-pitfall-text">
+            <RichStudyText text={pitfall} />
+          </div>
         </div>
-        <div className="story-pitfall-text">
-          <RichStudyText text={pitfall} />
-        </div>
-      </div>
+      )}
 
       <div className="story-complete-box no-print">
         <div className="story-complete-copy">
@@ -413,12 +410,12 @@ function PitfallSpotlightBlock({ pitfall, isDone, hasNextLesson, onCompleteLesso
             style={{ color: isDone ? 'var(--success)' : 'var(--text-muted)', flexShrink: 0 }}
           />
           <div>
-            <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-              {isDone ? 'เก็บหัวข้อนี้เรียบร้อยแล้ว!' : 'อ่านครบทุกการ์ดของหัวข้อนี้แล้ว'}
+            <div style={{ fontWeight: 700, fontSize: '0.89rem' }}>
+              {isDone ? 'เก็บหัวข้อนี้เรียบร้อยแล้ว!' : 'จบหัวข้อนี้แล้ว — ไปต่อได้เลย'}
             </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-sub)' }}>
+            <div style={{ fontSize: '0.77rem', color: 'var(--text-sub)' }}>
               {hasNextLesson
-                ? 'กดปุ่มด้านข้างเพื่อไปเปิดหัวข้อถัดไปได้เลย'
+                ? 'กดปุ่มเพื่อไปเปิดหัวข้อถัดไปพร้อมแผนภาพและ Lab ใหม่'
                 : 'ครบทุกหัวข้อในบทนี้แล้ว ลองไปอ่านสรุปหรือทำข้อสอบต่อได้'}
             </div>
           </div>
@@ -430,9 +427,7 @@ function PitfallSpotlightBlock({ pitfall, isDone, hasNextLesson, onCompleteLesso
           onClick={onCompleteLesson}
         >
           {hasNextLesson ? (
-            <>
-              เข้าใจแล้ว → หัวข้อถัดไป
-            </>
+            <>เข้าใจแล้ว → หัวข้อถัดไป</>
           ) : (
             <>
               <CheckCircle2 size={15} /> {isDone ? 'ทบทวนแล้ว ✓' : 'เข้าใจหัวข้อนี้แล้ว ✓'}
@@ -461,49 +456,61 @@ export default function LessonStoryDeck({
   onCycleSpeed,
 }) {
   const slides = useMemo(() => buildLessonSlides(lesson), [lesson]);
+  const parsedBody = useMemo(
+    () => (lesson.body || []).map((p, i) => parseConceptCard(p, i)),
+    [lesson.body]
+  );
+  const flowKind = useMemo(
+    () => buildLessonFlowModel(lesson, parsedBody).kind,
+    [lesson, parsedBody]
+  );
+
   const [slideIdx, setSlideIdx] = useState(0);
   const [revealedExamples, setRevealedExamples] = useState({});
-  const [hideTermDefs, setHideTermDefs] = useState(false);
-  const [flippedTerms, setFlippedTerms] = useState({});
-  const [labEverVisited, setLabEverVisited] = useState(false);
+  const [expandedSnippets, setExpandedSnippets] = useState({});
+  const [labEverVisited, setLabEverVisited] = useState(() => viewMode === 'flow');
 
   const touchStartRef = useRef({ x: 0, y: 0, blocked: true });
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
 
   useEffect(() => {
     setSlideIdx(0);
     setRevealedExamples({});
-    setHideTermDefs(false);
-    setFlippedTerms({});
-    setLabEverVisited(false);
+    setExpandedSnippets({});
+    setLabEverVisited(viewModeRef.current === 'flow');
   }, [lesson.id]);
 
   const currentSlide = slides[slideIdx] || slides[0];
   const isLabSlide = currentSlide?.id === 'lab';
 
   useEffect(() => {
-    if ((isLabSlide || viewMode === 'all') && !labEverVisited) {
+    if ((isLabSlide || viewMode === 'flow') && !labEverVisited) {
       setLabEverVisited(true);
     }
   }, [isLabSlide, viewMode, labEverVisited]);
+
+  if (!currentSlide) return null;
 
   const toggleExample = (key) => {
     setRevealedExamples((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const toggleHideDefs = () => {
-    setHideTermDefs((v) => !v);
-    setFlippedTerms({});
+  const toggleSnippet = (key) => {
+    setExpandedSnippets((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const flipTerm = (idx) => {
-    setFlippedTerms((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  const expandAllText = () => {
+    const anyCollapsed = parsedBody.some((_, i) => !expandedSnippets[`p-${i}`]);
+    const next = {};
+    parsedBody.forEach((_, i) => {
+      next[`p-${i}`] = anyCollapsed;
+    });
+    setExpandedSnippets(next);
   };
 
   const lessonAudioKey = `lesson-${lesson.id}`;
   const isLessonPlaying = speakingKey === lessonAudioKey;
-
-  const enSamplesForSlide = (paragraphs = []) =>
-    isEnglishSubject ? extractEnglishSentences(paragraphs.join('\n')) : [];
 
   const goSlide = (next) => {
     const clamped = Math.max(0, Math.min(slides.length - 1, next));
@@ -515,24 +522,19 @@ export default function LessonStoryDeck({
 
   const handleTouchStart = (e) => {
     if (viewMode !== 'story') return;
-    if (e.touches && e.touches.length > 1) {
+    if (e.touches?.length !== 1) {
       touchStartRef.current = { x: 0, y: 0, blocked: true };
       return;
     }
-    const t = e.touches?.[0];
-    if (!t) return;
+    const t = e.touches[0];
     const rawTarget = e.target;
     const targetEl = rawTarget?.nodeType === 1 ? rawTarget : rawTarget?.parentElement;
     const blocked = Boolean(
       targetEl?.closest?.(
-        'input, button, select, textarea, a, label, canvas, [role="slider"], [contenteditable="true"], .lab-canvas-box, .compare-table-wrap, .lesson-lab-box, .range-input'
+        'input, button, select, textarea, a, label, canvas, svg, [role="slider"], [contenteditable="true"], .lab-canvas-box, .compare-table-wrap, .lesson-lab-box, .visual-svg-frame, .range-input'
       )
     );
     touchStartRef.current = { x: t.clientX, y: t.clientY, blocked };
-  };
-
-  const handleTouchCancel = () => {
-    touchStartRef.current = { x: 0, y: 0, blocked: true };
   };
 
   const handleTouchEnd = (e) => {
@@ -548,6 +550,10 @@ export default function LessonStoryDeck({
       if (dx < 0 && slideIdx < slides.length - 1) goSlide(slideIdx + 1);
       else if (dx > 0 && slideIdx > 0) goSlide(slideIdx - 1);
     }
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = { x: 0, y: 0, blocked: true };
   };
 
   const audioButton = speechReady && (
@@ -579,40 +585,57 @@ export default function LessonStoryDeck({
     </div>
   );
 
-  if (!currentSlide) return null;
-
-  const isAll = viewMode === 'all';
-  const firstSlide = slides.find((s) => s.id === 'concept-1');
-  const secondSlide = slides.find((s) => s.id === 'concept-2');
-  const hasTermsOrTable = lesson.keyTerms?.length > 0 || Boolean(lesson.miniTable);
-  const hasStepsOrExamples = Boolean(lesson.stepGuide) || lesson.workedExamples?.length > 0;
-  const showLab = isAll || isLabSlide;
+  const isFlowMode = viewMode === 'flow';
+  const showLabSlot = isFlowMode || isLabSlide;
   const nextSlide = slideIdx + 1 < slides.length ? slides[slideIdx + 1] : null;
   const SlideIcon = SLIDE_ICONS[currentSlide.icon] || Sparkles;
+  const anyExpanded = parsedBody.some((_, i) => expandedSnippets[`p-${i}`]);
+
+  // Persistent Lab node kept at a stable tree position so state survives mode/slide switches
+  const persistentLabNode = labEverVisited ? (
+    <div
+      key={`${lesson.id}-lab`}
+      style={showLabSlot ? undefined : { display: 'none' }}
+      aria-hidden={!showLabSlot || undefined}
+    >
+      <LabCardBlock
+        subjectId={subject?.id}
+        lessonId={lesson.id}
+        accentColor={accentColor}
+      />
+    </div>
+  ) : null;
 
   return (
-    <div className={isAll ? 'story-deck story-deck-all' : 'story-deck'}>
-      {/* Slot 0: Header controls (single fixed slot so LabCardBlock below never shifts index or unmounts) */}
-      {isAll ? (
+    <div className={`story-deck ${isFlowMode ? 'story-deck-flow' : ''}`}>
+      {/* Header Slot */}
+      {isFlowMode ? (
         <div className="story-all-topbar no-print">
           <div className="story-all-label">
-            <LayoutGrid size={14} /> กำลังดูแบบการ์ดรวมทั้งหมด
+            <Sparkles size={13} /> ข้อความสั้น สลับภาพ &amp; Lab ทีละช่วง
           </div>
           <div className="story-nav-tools">
+            <button
+              type="button"
+              className="chip"
+              onClick={expandAllText}
+              title="เปิดหรือย่อคำอธิบายละเอียดทั้งหมดในหัวข้อนี้"
+            >
+              <BookOpen size={11} /> {anyExpanded ? 'ย่อข้อความทั้งหมด' : 'ขยายคำอธิบายเต็ม'}
+            </button>
             {audioButton}
             <button
               type="button"
               className="chip primary"
               onClick={() => onChangeViewMode('story')}
             >
-              สลับเป็นสไลด์การ์ด
+              <Layers size={11} /> สไลด์ 4 การ์ด
             </button>
           </div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 12, minWidth: 0 }}>
-          {/* Progress Bars */}
-          <div className="story-progress-bars no-print" role="group" aria-label="ความคืบหน้าการ์ด">
+        <div className="story-header-group no-print">
+          <div className="story-progress-bars" role="group" aria-label="ความคืบหน้าการ์ด">
             {slides.map((s, idx) => (
               <button
                 key={s.id}
@@ -628,8 +651,7 @@ export default function LessonStoryDeck({
             ))}
           </div>
 
-          {/* Jump Pills + Controls */}
-          <div className="story-nav-strip no-print">
+          <div className="story-nav-strip">
             <div className="story-jump-row" role="tablist" aria-label="เลือกการ์ดเนื้อหา">
               {slides.map((s, idx) => {
                 const Icon = SLIDE_ICONS[s.icon] || Sparkles;
@@ -659,30 +681,28 @@ export default function LessonStoryDeck({
               <button
                 type="button"
                 className="chip"
-                onClick={() => onChangeViewMode('all')}
-                title="ดูการ์ดทั้งหมดในหน้าเดียว"
+                onClick={() => onChangeViewMode('flow')}
+                title="อ่านแบบสลับข้อความ-ภาพ-Lab ต่อเนื่อง"
               >
-                <LayoutGrid size={12} /> ดูรวม
+                <Sparkles size={11} /> สลับภาพ+Lab
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Slot 1: Active Card Stage / All Sections Stack */}
+      {/* Stage Slot (unified tree: Top -> Persistent Lab -> Bottom) */}
       <div
-        className={isAll ? undefined : 'story-stage'}
-        onTouchStart={isAll ? undefined : handleTouchStart}
-        onTouchEnd={isAll ? undefined : handleTouchEnd}
-        onTouchCancel={isAll ? undefined : handleTouchCancel}
+        className="story-stage"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
       >
-        {/* Slot 1.0: Slide heading (story mode only) */}
-        {!isAll && (
-          <div
-            key={`${lesson.id}-${currentSlide.id}-head`}
-            className="story-card-enter"
-            style={{ marginBottom: 12 }}
-          >
+        <div
+          key={isFlowMode ? `${lesson.id}-flow` : `${lesson.id}-${currentSlide.id}`}
+          className={isFlowMode ? 'story-section-stack' : 'story-card-enter'}
+        >
+          {!isFlowMode && (
             <div className="story-slide-head">
               <span className="story-slide-icon">
                 <SlideIcon size={15} />
@@ -694,99 +714,33 @@ export default function LessonStoryDeck({
                 <h3 className="story-slide-title">{currentSlide.title}</h3>
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Slot 1.1: Section Stack with fixed slot positions */}
-        <div className="story-section-stack">
-          {/* 1.1.0: Concepts */}
-          {isAll ? (
-            <ConceptCardsBlock
-              key={`${lesson.id}-concepts-all`}
-              paragraphs={lesson.body}
-              startIdx={0}
-              keyBoxes={firstSlide?.keyBoxes || lesson.keyBoxes || []}
-              enSamples={enSamplesForSlide([
-                ...(firstSlide?.paragraphs || []),
-                ...(secondSlide?.paragraphs || []),
-              ])}
-              speakingKey={speakingKey}
-              lessonId={lesson.id}
-              speechReady={speechReady}
-              onToggleSpeak={onToggleSpeak}
-            />
-          ) : currentSlide.id === 'concept-1' ? (
-            <div key={`${lesson.id}-concept-1`} className="story-card-enter">
-              <ConceptCardsBlock
-                paragraphs={currentSlide.paragraphs}
-                startIdx={currentSlide.startIdx}
-                keyBoxes={currentSlide.keyBoxes}
-                enSamples={enSamplesForSlide(currentSlide.paragraphs)}
-                speakingKey={speakingKey}
-                lessonId={lesson.id}
-                speechReady={speechReady}
-                onToggleSpeak={onToggleSpeak}
-              />
-            </div>
-          ) : currentSlide.id === 'concept-2' ? (
-            <div key={`${lesson.id}-concept-2`} className="story-card-enter">
-              <ConceptCardsBlock
-                paragraphs={currentSlide.paragraphs}
-                startIdx={currentSlide.startIdx}
-                enSamples={enSamplesForSlide(currentSlide.paragraphs)}
-                speakingKey={speakingKey}
-                lessonId={lesson.id}
-                speechReady={speechReady}
-                onToggleSpeak={onToggleSpeak}
-              />
-            </div>
-          ) : null}
-
-          {/* 1.1.1: Terms & Table */}
-          {(isAll ? hasTermsOrTable : currentSlide.id === 'terms') && (
-            <div
-              key={isAll ? `${lesson.id}-terms-all` : `${lesson.id}-terms`}
-              className={isAll ? undefined : 'story-card-enter'}
-            >
-              <TermsAndTableBlock
-                keyTerms={isAll ? lesson.keyTerms || [] : currentSlide.keyTerms}
-                miniTable={isAll ? lesson.miniTable || null : currentSlide.miniTable}
-                hideTermDefs={hideTermDefs}
-                onToggleHideDefs={toggleHideDefs}
-                flippedTerms={flippedTerms}
-                onFlipTerm={flipTerm}
-              />
-            </div>
           )}
 
-          {/* 1.1.2: Persistent Lab slot (mounted on first visit, stays alive across slides and story <-> all) */}
-          {labEverVisited && (
-            <div
-              key={`${lesson.id}-lab`}
-              className={!isAll && isLabSlide ? 'story-card-enter' : undefined}
-              style={showLab ? undefined : { display: 'none' }}
-              aria-hidden={!showLab || undefined}
-            >
-              <LabCardBlock
-                subjectId={subject?.id}
+          {/* BEFORE-LAB SECTION: Short Text 1 -> Formula -> Concept Map SVG -> Short Text 2 */}
+          {isFlowMode && (
+            <div className="story-section-stack">
+              {parsedBody[0] && (
+                <CompactConceptSnippet
+                  card={parsedBody[0]}
+                  cardKey="p-0"
+                  expanded={!!expandedSnippets['p-0']}
+                  onToggleExpand={toggleSnippet}
+                />
+              )}
+              <FormulaStripBlock keyBoxes={lesson.keyBoxes} />
+              <LessonConceptMapSvg lesson={lesson} accent={accentColor} />
+              {parsedBody[1] && (
+                <CompactConceptSnippet
+                  card={parsedBody[1]}
+                  cardKey="p-1"
+                  expanded={!!expandedSnippets['p-1']}
+                  onToggleExpand={toggleSnippet}
+                />
+              )}
+              <EnAudioBlock
+                paragraphs={lesson.body.slice(0, 2)}
+                startIdx={0}
                 lessonId={lesson.id}
-                accentColor={accentColor}
-              />
-            </div>
-          )}
-
-          {/* 1.1.3: Examples */}
-          {(isAll ? hasStepsOrExamples : currentSlide.id === 'examples') && (
-            <div
-              key={isAll ? `${lesson.id}-examples-all` : `${lesson.id}-examples`}
-              className={isAll ? undefined : 'story-card-enter'}
-            >
-              <ExamplesBlock
-                lessonId={lesson.id}
-                stepGuide={isAll ? lesson.stepGuide || null : currentSlide.stepGuide}
-                workedExamples={isAll ? lesson.workedExamples || [] : currentSlide.workedExamples}
-                revealedExamples={revealedExamples}
-                onToggleExample={toggleExample}
                 isEnglishSubject={isEnglishSubject}
                 speechReady={speechReady}
                 speakingKey={speakingKey}
@@ -795,25 +749,150 @@ export default function LessonStoryDeck({
             </div>
           )}
 
-          {/* 1.1.4: Pitfall */}
-          {(isAll ? Boolean(lesson.pitfall) : currentSlide.id === 'pitfall') && (
-            <div
-              key={isAll ? `${lesson.id}-pitfall-all` : `${lesson.id}-pitfall`}
-              className={isAll ? undefined : 'story-card-enter'}
-            >
-              <PitfallSpotlightBlock
-                pitfall={isAll ? lesson.pitfall : currentSlide.pitfall}
+          {!isFlowMode && currentSlide.id === 'visual-intro' && (
+            <div className="story-section-stack">
+              {parsedBody[0] && (
+                <CompactConceptSnippet
+                  card={parsedBody[0]}
+                  cardKey="p-0"
+                  expanded={!!expandedSnippets['p-0']}
+                  onToggleExpand={toggleSnippet}
+                />
+              )}
+              <FormulaStripBlock keyBoxes={lesson.keyBoxes} />
+              <LessonConceptMapSvg lesson={lesson} accent={accentColor} />
+              <EnAudioBlock
+                paragraphs={lesson.body.slice(0, 1)}
+                startIdx={0}
+                lessonId={lesson.id}
+                isEnglishSubject={isEnglishSubject}
+                speechReady={speechReady}
+                speakingKey={speakingKey}
+                onToggleSpeak={onToggleSpeak}
+              />
+            </div>
+          )}
+
+          {!isFlowMode && currentSlide.id === 'lab' && parsedBody[1] && (
+            <CompactConceptSnippet
+              card={parsedBody[1]}
+              cardKey="p-1"
+              expanded={!!expandedSnippets['p-1']}
+              onToggleExpand={toggleSnippet}
+            />
+          )}
+
+          {/* PERSISTENT INTERACTIVE LAB SLOT (Interleaved RIGHT in the middle!) */}
+          {persistentLabNode}
+
+          {/* AFTER-LAB SECTION: Flow Diagram SVG -> Short Text 3 -> Table -> Practice & Trap */}
+          {isFlowMode && (
+            <div className="story-section-stack">
+              <LessonFlowDiagramSvg
+                lesson={lesson}
+                parsedCards={parsedBody}
+                accent={accentColor}
+              />
+
+              {parsedBody.slice(2).map((card, i) => {
+                const idx = i + 2;
+                return (
+                  <CompactConceptSnippet
+                    key={`p-${idx}`}
+                    card={card}
+                    cardKey={`p-${idx}`}
+                    expanded={!!expandedSnippets[`p-${idx}`]}
+                    onToggleExpand={toggleSnippet}
+                  />
+                );
+              })}
+
+              <EnAudioBlock
+                paragraphs={lesson.body.slice(2)}
+                startIdx={2}
+                lessonId={lesson.id}
+                isEnglishSubject={isEnglishSubject}
+                speechReady={speechReady}
+                speakingKey={speakingKey}
+                onToggleSpeak={onToggleSpeak}
+              />
+
+              <MiniTableBlock miniTable={lesson.miniTable} />
+
+              <PracticeAndTrapBlock
+                lessonId={lesson.id}
+                stepGuide={lesson.stepGuide}
+                workedExamples={lesson.workedExamples}
+                pitfall={lesson.pitfall}
+                revealedExamples={revealedExamples}
+                onToggleExample={toggleExample}
                 isDone={isDone}
                 hasNextLesson={hasNextLesson}
                 onCompleteLesson={onCompleteLesson}
+                isEnglishSubject={isEnglishSubject}
+                speechReady={speechReady}
+                speakingKey={speakingKey}
+                onToggleSpeak={onToggleSpeak}
+                showStepGuide={Boolean(lesson.stepGuide?.steps?.length) && flowKind !== 'steps'}
               />
             </div>
+          )}
+
+          {!isFlowMode && currentSlide.id === 'visual-deep' && (
+            <div className="story-section-stack">
+              <LessonFlowDiagramSvg
+                lesson={lesson}
+                parsedCards={parsedBody}
+                accent={accentColor}
+              />
+              {parsedBody.slice(2).map((card, i) => {
+                const idx = i + 2;
+                return (
+                  <CompactConceptSnippet
+                    key={`p-${idx}`}
+                    card={card}
+                    cardKey={`p-${idx}`}
+                    expanded={!!expandedSnippets[`p-${idx}`]}
+                    onToggleExpand={toggleSnippet}
+                  />
+                );
+              })}
+              <EnAudioBlock
+                paragraphs={lesson.body.slice(2)}
+                startIdx={2}
+                lessonId={lesson.id}
+                isEnglishSubject={isEnglishSubject}
+                speechReady={speechReady}
+                speakingKey={speakingKey}
+                onToggleSpeak={onToggleSpeak}
+              />
+              <MiniTableBlock miniTable={lesson.miniTable} />
+            </div>
+          )}
+
+          {!isFlowMode && currentSlide.id === 'practice' && (
+            <PracticeAndTrapBlock
+              lessonId={lesson.id}
+              stepGuide={lesson.stepGuide}
+              workedExamples={lesson.workedExamples}
+              pitfall={lesson.pitfall}
+              revealedExamples={revealedExamples}
+              onToggleExample={toggleExample}
+              isDone={isDone}
+              hasNextLesson={hasNextLesson}
+              onCompleteLesson={onCompleteLesson}
+              isEnglishSubject={isEnglishSubject}
+              speechReady={speechReady}
+              speakingKey={speakingKey}
+              onToggleSpeak={onToggleSpeak}
+              showStepGuide={Boolean(lesson.stepGuide?.steps?.length)}
+            />
           )}
         </div>
       </div>
 
-      {/* Slot 2: Bottom Deck Footer (story mode only) */}
-      {!isAll && (
+      {/* Footer Slot (Story mode only) */}
+      {!isFlowMode && (
         <div className="story-footer no-print">
           <button
             type="button"

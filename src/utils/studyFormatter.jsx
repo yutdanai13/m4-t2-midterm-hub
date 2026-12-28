@@ -375,6 +375,200 @@ function splitLongProse(text) {
   return finalChunks.filter(Boolean);
 }
 
+const THAI_COMBINING_RE = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/;
+const THAI_WIDE_RE = /[ฒณฌญฐฤฦไใโ]/;
+
+function estimateCharWidth(ch, fontSize) {
+  if (THAI_COMBINING_RE.test(ch)) return 0;
+  if (/[MW@%&]/.test(ch)) return fontSize * 0.94;
+  if (/[A-Z]/.test(ch)) return fontSize * 0.72;
+  if (/[a-z0-9]/.test(ch)) return fontSize * 0.58;
+  if (ch === ' ') return fontSize * 0.3;
+  if (THAI_WIDE_RE.test(ch)) return fontSize * 0.68;
+  if (/[\u0E00-\u0E7F]/.test(ch)) return fontSize * 0.6;
+  return fontSize * 0.62;
+}
+
+function splitGraphemeClusters(str) {
+  const clusters = [];
+  for (let i = 0; i < str.length; i++) {
+    let cluster = str[i];
+    while (i + 1 < str.length && THAI_COMBINING_RE.test(str[i + 1])) {
+      cluster += str[++i];
+    }
+    clusters.push(cluster);
+  }
+  return clusters;
+}
+
+function stripSvgGloss(text) {
+  if (typeof text !== 'string') return '';
+  const stripped = text
+    .replace(/\s*\([^()]{4,}\)/g, '')
+    .replace(/^["“]|["”]$/g, '')
+    .trim();
+  return stripped.length >= 2 ? stripped : text.trim();
+}
+
+export function shortenLabel(text, maxChars = 24) {
+  const base = stripSvgGloss(text);
+  if (!base) return '';
+  if (base.length <= maxChars) return base;
+  let cut = maxChars;
+  // Never leave a Thai combining mark orphaned or split a cluster mid-mark
+  while (cut > 1 && THAI_COMBINING_RE.test(base[cut])) {
+    cut--;
+  }
+  const slice = base.slice(0, cut);
+  const lastSpace = slice.lastIndexOf(' ');
+  const raw =
+    lastSpace >= Math.floor(maxChars * 0.55) ? slice.slice(0, lastSpace) : slice;
+  const cleaned = raw.replace(/[\s,:;—–\-→(]+$/, '').trim() || raw.trim();
+  return `${cleaned}…`;
+}
+
+/**
+ * Width-aware label fitter for tight SVG node boxes (handles wide Latin M/W
+ * and zero-width Thai combining marks accurately without overflow).
+ */
+export function fitSvgLabel(text, maxPx, fontSize = 10) {
+  const base = stripSvgGloss(text);
+  if (!base) return '';
+  const clusters = splitGraphemeClusters(base);
+  const widths = clusters.map((c) => estimateCharWidth(c[0], fontSize));
+  const totalWidth = widths.reduce((sum, w) => sum + w, 0);
+  if (totalWidth <= maxPx) return base;
+
+  const ellipsisW = fontSize * 0.85;
+  const budget = Math.max(fontSize * 2, maxPx - ellipsisW);
+  let acc = 0;
+  let kept = 0;
+  for (let i = 0; i < clusters.length; i++) {
+    if (acc + widths[i] > budget) break;
+    acc += widths[i];
+    kept = i + 1;
+  }
+  const rawSlice = clusters.slice(0, Math.max(1, kept)).join('');
+  const lastSpace = rawSlice.lastIndexOf(' ');
+  const candidate =
+    lastSpace >= Math.floor(rawSlice.length * 0.58)
+      ? rawSlice.slice(0, lastSpace)
+      : rawSlice;
+  const cleaned =
+    candidate.replace(/[\s,:;—–\-→(]+$/, '').trim() || candidate.trim();
+  return `${cleaned}…`;
+}
+
+const TRAILING_PUNCT_OR_OP_RE = /[:：,;+\-−×÷=<>≤≥≠≈–—/→↔⇌([{"“]$/;
+const TRAILING_ORPHAN_THAI_RE =
+  /(?:^|\s)(?:และ|หรือ|แต่|โดย|ซึ่ง|ที่|ของ|ใน|กับ|เป็น|คือ|จะ|ให้|เพื่อ|จาก|ถึง|ว่า|เมื่อ|ถ้า|หาก|จึง|ก็|ไม่|ได้|แล้ว|ได้แก่|เช่น|ดังเช่น|ตัวอย่างเช่น|ประกอบด้วย|แบ่งเป็น|แบ่งออกเป็น|เรียกว่า|หมายถึง|สมมติ|มวล|แรง|ค่า|มุม|จุด|เส้นตรง|สมาชิก|ตั้งแต่|ประมาณ|เท่ากับ|มี)$/;
+const LEADING_PUNCT_OR_OP_RE = /^[,.:：;+\-−×÷=<>≤≥≠≈–—/→↔⇌)\]}]/;
+
+function hasBalancedDelimiters(str) {
+  // Ignore leading list marker like "1) " or "2) " at start of paragraph
+  const normalized = str.replace(/^\d+\)\s*/, '');
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let inQ = false;
+  let smartQ = 0;
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized[i];
+    if (ch === '(') parenDepth++;
+    else if (ch === ')') {
+      if (parenDepth === 0) return false;
+      parenDepth--;
+    } else if (ch === '[') bracketDepth++;
+    else if (ch === ']') {
+      if (bracketDepth === 0) return false;
+      bracketDepth--;
+    } else if (ch === '"') inQ = !inQ;
+    else if (ch === '“') smartQ++;
+    else if (ch === '”') {
+      if (smartQ === 0) return false;
+      smartQ--;
+    }
+  }
+  return parenDepth === 0 && bracketDepth === 0 && !inQ && smartQ === 0;
+}
+
+function isCleanLeadCut(text, cutIdx, isStrongBoundary) {
+  const left = text.slice(0, cutIdx).trim();
+  const right = text.slice(cutIdx).trim();
+  if (left.length < 45 || right.length < 30) return false;
+  if (!hasBalancedDelimiters(left)) return false;
+  if (TRAILING_PUNCT_OR_OP_RE.test(left)) return false;
+  if (TRAILING_ORPHAN_THAI_RE.test(left)) return false;
+  if (LEADING_PUNCT_OR_OP_RE.test(right)) return false;
+  if (right[0] === '(' && !/^\(\d+\)/.test(right)) return false;
+
+  if (!isStrongBoundary) {
+    // Avoid splitting between a number and its unit/classifier or operator (e.g. "3" + "แบบ", "0" + "≤")
+    if (/\d$/.test(left)) return false;
+    // Avoid leaving a trailing single-character variable/token (e.g. "สมาชิก y", "เส้นตรง L")
+    if (/(?:^|\s)\S$/.test(left)) return false;
+    // Avoid starting overflow with a bare digit or standalone 1-letter math variable (e.g. "m ฐานกว้าง")
+    if (/^\d/.test(right) || /^[A-Za-zα-ωΑ-Ω](?:\s|$)/.test(right)) return false;
+  }
+  return true;
+}
+
+function buildCompactLead(text) {
+  if (!text || text.length <= 145) {
+    return { shortLead: text || '', overflowText: '' };
+  }
+  // Find a clean cut around 62..165 chars strictly outside parens/brackets/quotes
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let inQ = false;
+  let inSQ = false;
+  let bestCut = -1;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < Math.min(text.length, 165); i++) {
+    const ch = text[i];
+    if (ch === '(') parenDepth++;
+    else if (ch === ')' && parenDepth > 0) parenDepth--;
+    else if (ch === '[') bracketDepth++;
+    else if (ch === ']' && bracketDepth > 0) bracketDepth--;
+    else if (ch === '"') inQ = !inQ;
+    else if (ch === '“') inSQ = true;
+    else if (ch === '”') inSQ = false;
+    if (parenDepth !== 0 || bracketDepth !== 0 || inQ || inSQ || i < 62) continue;
+
+    if (ch === '.' && isSafeDotSplit(text, i) && isCleanLeadCut(text, i + 2, true)) {
+      bestCut = i + 2;
+      break;
+    }
+    for (const conn of THAI_CONNECTORS) {
+      if (text.startsWith(conn, i) && isCleanLeadCut(text, i + 1, true)) {
+        const dist = Math.abs(i - 115);
+        if (dist < bestScore) {
+          bestScore = dist;
+          bestCut = i + 1;
+        }
+        break;
+      }
+    }
+    if (ch === ' ' && bestScore > 80 && i >= 80 && i <= 145) {
+      if (isCleanLeadCut(text, i + 1, false)) {
+        const dist = Math.abs(i - 120) + 40;
+        if (dist < bestScore) {
+          bestScore = dist;
+          bestCut = i + 1;
+        }
+      }
+    }
+  }
+
+  if (bestCut === -1 || text.length - bestCut < 30) {
+    return { shortLead: text, overflowText: '' };
+  }
+  return {
+    shortLead: text.slice(0, bestCut).trim(),
+    overflowText: text.slice(bestCut).trim(),
+  };
+}
+
 /**
  * Converts a single raw lesson.body paragraph into a structured scannable concept card
  * while preserving academic text intact.
@@ -388,6 +582,7 @@ export function parseConceptCard(rawText, idx = 0) {
       intro: '',
       enumItems: [],
       lead: '',
+      shortLead: '',
       bullets: [],
     };
   }
@@ -399,7 +594,6 @@ export function parseConceptCard(rawText, idx = 0) {
   // Step A: Extract colon lead or semantic kicker
   const colonSplit = splitColonLead(clean, 58);
   if (colonSplit) {
-    // Only treat as heading if the rest doesn't start immediately with a numbered item
     title = colonSplit.lead;
     kicker = `ประเด็นที่ ${idx + 1}`;
     body = colonSplit.rest;
@@ -426,98 +620,76 @@ export function parseConceptCard(rawText, idx = 0) {
       intro: enumParsed.intro,
       enumItems: enumParsed.enumItems,
       lead: '',
+      shortLead: enumParsed.intro,
       bullets: [],
     };
   }
 
   // Step C: Split long prose into crisp lead + bullet points
   const chunks = splitLongProse(body);
+  const firstChunk = chunks[0] || '';
+  const { shortLead, overflowText } = buildCompactLead(firstChunk);
+  const extraBullets = overflowText
+    ? [overflowText, ...chunks.slice(1)]
+    : chunks.slice(1);
+
   return {
     kicker,
     title,
     intro: '',
     enumItems: [],
-    lead: chunks[0] || '',
-    bullets: chunks.slice(1),
+    lead: firstChunk,
+    shortLead,
+    bullets: extraBullets,
   };
 }
 
 /**
- * Deterministically builds ordered Story / Step Cards for any lesson.
+ * Deterministically builds 4 visual-interleaved Story Cards so EVERY card
+ * pairs short text with a visual diagram, Interactive Lab, or practice widget.
  */
 export function buildLessonSlides(lesson) {
   if (!lesson) return [];
-  const slides = [];
   const body = Array.isArray(lesson.body) ? lesson.body.filter(Boolean) : [];
-  const splitAt = body.length >= 4 ? 2 : body.length >= 2 ? 1 : body.length;
-  const firstHalf = body.slice(0, splitAt);
-  const secondHalf = body.slice(splitAt);
-
-  if (firstHalf.length > 0 || lesson.keyBoxes?.length) {
-    slides.push({
-      id: 'concept-1',
-      shortLabel: 'แก่น 1',
-      title: 'แก่นสำคัญ & สูตรหลัก',
+  const slides = [
+    {
+      id: 'visual-intro',
+      shortLabel: 'ภาพรวม',
+      title: 'ภาพรวมสั้น & แผนภาพหัวใจ',
       icon: 'sparkles',
-      paragraphs: firstHalf,
+      paragraphs: body.slice(0, 1),
       startIdx: 0,
       keyBoxes: lesson.keyBoxes || [],
-    });
-  }
-
-  if (secondHalf.length > 0) {
-    slides.push({
-      id: 'concept-2',
-      shortLabel: 'แก่น 2',
-      title: 'เจาะลึกประเด็นต่อยอด',
-      icon: 'layers',
-      paragraphs: secondHalf,
-      startIdx: firstHalf.length,
-    });
-  }
-
-  const hasTerms = lesson.keyTerms?.length > 0;
-  const hasTable = Boolean(lesson.miniTable);
-  if (hasTerms || hasTable) {
-    slides.push({
-      id: 'terms',
-      shortLabel: hasTerms && hasTable ? 'ศัพท์/ตาราง' : hasTable ? 'ตาราง' : 'ศัพท์',
-      title: hasTerms && hasTable ? 'คำศัพท์สำคัญ & ตารางเทียบ' : hasTable ? 'ตารางเปรียบเทียบ' : 'นิยาม & คำสำคัญ',
-      icon: 'book',
       keyTerms: lesson.keyTerms || [],
+    },
+    {
+      id: 'lab',
+      shortLabel: 'เล่น Lab',
+      title: 'ทดลองเล่นให้เห็นภาพจริง',
+      icon: 'sliders',
+      paragraphs: body.slice(1, 2),
+      startIdx: 1,
+    },
+    {
+      id: 'visual-deep',
+      shortLabel: 'แผนภาพ/ตาราง',
+      title: 'เจาะลึกด้วยภาพ & ตารางเทียบ',
+      icon: 'layers',
+      paragraphs: body.slice(2),
+      startIdx: 2,
       miniTable: lesson.miniTable || null,
-    });
-  }
-
-  slides.push({
-    id: 'lab',
-    shortLabel: 'Lab',
-    title: 'ทดลองเล่นให้เห็นภาพจริง',
-    icon: 'sliders',
-  });
-
-  const hasSteps = Boolean(lesson.stepGuide);
-  const hasExamples = lesson.workedExamples?.length > 0;
-  if (hasSteps || hasExamples) {
-    slides.push({
-      id: 'examples',
-      shortLabel: 'โจทย์',
-      title: hasSteps && hasExamples ? 'วิธีคิดเป็นขั้น & ตัวอย่างโจทย์' : hasSteps ? 'ขั้นตอนวิธีคิด' : 'ตัวอย่างโจทย์พร้อมวิธีทำ',
-      icon: 'pen',
       stepGuide: lesson.stepGuide || null,
+    },
+    {
+      id: 'practice',
+      shortLabel: 'โจทย์/จุดหลอก',
+      title: 'ฝึกโจทย์ & ระวังจุดหลอกออกสอบ',
+      icon: 'pen',
       workedExamples: lesson.workedExamples || [],
-    });
-  }
-
-  if (lesson.pitfall) {
-    slides.push({
-      id: 'pitfall',
-      shortLabel: 'จุดหลอก',
-      title: 'จุดหลอกออกสอบ & สรุปจบ',
-      icon: 'alert',
-      pitfall: lesson.pitfall,
-    });
-  }
+      pitfall: lesson.pitfall || '',
+    },
+  ];
 
   return slides;
 }
+

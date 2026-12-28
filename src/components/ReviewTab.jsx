@@ -8,7 +8,6 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import LessonStoryDeck, { ChunkErrorBoundary } from './LessonStoryDeck.jsx';
-import { buildLessonSlides } from '../utils/studyFormatter.jsx';
 import {
   isSpeechSupported,
   speakSegments,
@@ -18,14 +17,14 @@ import {
 const LabRenderer = lazy(() => import('./labs/LabRenderer.jsx'));
 const InfographicRenderer = lazy(() => import('./infographics/InfographicRenderer.jsx'));
 const SPEEDS = [0.85, 1, 1.25];
-const VIEW_MODE_KEY = 'm4hub_review_view_mode';
+const VIEW_MODE_KEY = 'm4hub_review_view_mode_v2';
 
 function readInitialViewMode() {
   try {
     const saved = window.localStorage.getItem(VIEW_MODE_KEY);
-    return saved === 'all' ? 'all' : 'story';
+    return saved === 'story' ? 'story' : 'flow';
   } catch {
-    return 'story';
+    return 'flow';
   }
 }
 
@@ -181,10 +180,6 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
     }
   };
 
-  const totalExamples = topic.lessons.reduce(
-    (sum, l) => sum + (l.workedExamples?.length || 0),
-    0
-  );
   const doneCount = topic.lessons.filter((l) => doneLessons[l.id]).length;
 
   return (
@@ -248,9 +243,9 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
         {/* Lesson Controls */}
         <div className="section-head review-section-head" style={{ marginTop: 12 }}>
           <div style={{ minWidth: 0 }}>
-            <h2 className="section-title">เนื้อหาแบบการ์ด ({topic.lessons.length} หัวข้อ)</h2>
+            <h2 className="section-title">เนื้อหาสลับภาพ &amp; Lab ({topic.lessons.length} หัวข้อ)</h2>
             <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-              {totalExamples} ตัวอย่าง • {topic.lessons.length} Lab ย่อย • เก็บแล้ว {doneCount}/{topic.lessons.length} หัวข้อ • ~{topic.readMinutes} นาที
+              {topic.lessons.length * 2} แผนภาพ • {topic.lessons.length} Lab ย่อย • เก็บแล้ว {doneCount}/{topic.lessons.length} หัวข้อ • ~{topic.readMinutes} นาที
             </div>
           </div>
 
@@ -258,19 +253,19 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
             <div className="view-mode-switch" role="group" aria-label="เลือกรูปแบบการอ่าน">
               <button
                 type="button"
+                className={`view-mode-btn ${viewMode === 'flow' ? 'active' : ''}`}
+                aria-pressed={viewMode === 'flow'}
+                onClick={() => handleChangeViewMode('flow')}
+              >
+                <LayoutGrid size={12} /> สลับภาพ+Lab
+              </button>
+              <button
+                type="button"
                 className={`view-mode-btn ${viewMode === 'story' ? 'active' : ''}`}
                 aria-pressed={viewMode === 'story'}
                 onClick={() => handleChangeViewMode('story')}
               >
-                <Layers size={12} /> สไลด์การ์ด
-              </button>
-              <button
-                type="button"
-                className={`view-mode-btn ${viewMode === 'all' ? 'active' : ''}`}
-                aria-pressed={viewMode === 'all'}
-                onClick={() => handleChangeViewMode('all')}
-              >
-                <LayoutGrid size={12} /> ดูรวม
+                <Layers size={12} /> สไลด์ 4 การ์ด
               </button>
             </div>
             <button type="button" className="chip primary" onClick={expandAll}>
@@ -306,9 +301,8 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
         {topic.lessons.map((lesson, idx) => {
           const isOpen = !!openLessons[lesson.id];
           const isDone = !!doneLessons[lesson.id];
-          const slideCount = buildLessonSlides(lesson).length;
-          const metaTags = [`${slideCount} การ์ดสั้น`, 'Interactive Lab'];
-          if (lesson.workedExamples?.length) metaTags.push(`${lesson.workedExamples.length} ตัวอย่าง`);
+          const metaTags = ['2 แผนภาพ', 'Interactive Lab'];
+          if (lesson.workedExamples?.length) metaTags.push(`${lesson.workedExamples.length} โจทย์`);
           if (lesson.miniTable) metaTags.push('ตารางเทียบ');
           const cleanTitle = lesson.title.replace(/^\d+\.\s*/, '');
 
