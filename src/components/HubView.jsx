@@ -37,7 +37,10 @@ export default function HubView({
       0
     );
     const completedSets = Object.keys(progress.quizScores).length;
-    return { totalTopics, reviewed, totalQuestions, totalWrong, completedSets };
+    const totalLabs =
+      allTopics.length +
+      allTopics.reduce((sum, t) => sum + (t.lessons?.length || 0), 0);
+    return { totalTopics, reviewed, totalQuestions, totalWrong, completedSets, totalLabs };
   }, [subjects, progress]);
 
   const searchResults = useMemo(() => {
@@ -69,7 +72,7 @@ export default function HubView({
               ติวครบ <span className="hero-highlight">9 วิชา 32 บท</span>
             </h1>
             <p className="hero-desc">
-              สรุปเจาะลึกพร้อมแผนภาพ Infographic, Interactive Lab, เสียงอ่านสรุป และข้อสอบหลายชุดวนทำได้เรื่อยๆ
+              สรุปเจาะลึกพร้อมแผนภาพ Infographic, {stats.totalLabs} Interactive Labs (มีให้เล่นทุกหัวข้อย่อย), เสียงอ่านสรุป และข้อสอบหลายชุดวนทำได้เรื่อยๆ
             </p>
             <div className="hero-stats">
               <div className="hero-stat">

@@ -23,6 +23,7 @@ import {
 
 const LabRenderer = lazy(() => import('./labs/LabRenderer.jsx'));
 const InfographicRenderer = lazy(() => import('./infographics/InfographicRenderer.jsx'));
+import LessonLabRenderer from './labs/lessonLabs/LessonLabRenderer.jsx';
 const SPEEDS = [0.85, 1, 1.25];
 
 class ChunkErrorBoundary extends React.Component {
@@ -61,6 +62,9 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
   const [openLessons, setOpenLessons] = useState(() =>
     topic.lessons.reduce((acc, l, i) => ({ ...acc, [l.id]: i === 0 }), {})
   );
+  const [mountedLessons, setMountedLessons] = useState(() =>
+    topic.lessons[0] ? { [topic.lessons[0].id]: true } : {}
+  );
   const [revealedExamples, setRevealedExamples] = useState({});
   const [speakingKey, setSpeakingKey] = useState(null);
   const [rateIdx, setRateIdx] = useState(1);
@@ -71,6 +75,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
 
   useEffect(() => {
     setOpenLessons(topic.lessons.reduce((acc, l, i) => ({ ...acc, [l.id]: i === 0 }), {}));
+    setMountedLessons(topic.lessons[0] ? { [topic.lessons[0].id]: true } : {});
     setRevealedExamples({});
     stopSpeech();
     setSpeakingKey(null);
@@ -92,11 +97,16 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
   };
 
   const toggleLesson = (id) => {
-    setOpenLessons((prev) => ({ ...prev, [id]: !prev[id] }));
+    const nextOpen = !openLessons[id];
+    setOpenLessons((prev) => ({ ...prev, [id]: nextOpen }));
+    if (nextOpen) {
+      setMountedLessons((m) => (m[id] ? m : { ...m, [id]: true }));
+    }
   };
 
   const jumpToLesson = (id) => {
     setOpenLessons((prev) => ({ ...prev, [id]: true }));
+    setMountedLessons((m) => (m[id] ? m : { ...m, [id]: true }));
     requestAnimationFrame(() => {
       const el = document.getElementById(`lesson-${id}`);
       if (el) {
@@ -116,6 +126,13 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
       next[l.id] = !allOpen;
     });
     setOpenLessons(next);
+    if (!allOpen) {
+      const allMounted = {};
+      topic.lessons.forEach((l) => {
+        allMounted[l.id] = true;
+      });
+      setMountedLessons(allMounted);
+    }
   };
 
   const totalExamples = topic.lessons.reduce(
@@ -130,7 +147,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
         <div className="lab-shell accent-top-card">
           <div className="lab-badge-row">
             <span className="chip primary">
-              <Sliders size={13} /> Interactive Lab เล่นให้เห็นภาพจริง
+              <Sliders size={13} /> Interactive Lab หลักประจำบท
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
               ลองปรับค่าได้เลย
@@ -186,7 +203,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
         <div>
           <h2 className="section-title">เนื้อหาละเอียด ({topic.lessons.length} หัวข้อ)</h2>
           <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-            {totalExamples} ตัวอย่างโจทย์พร้อมวิธีทำ • ใช้เวลาอ่านประมาณ {topic.readMinutes} นาที
+            {totalExamples} ตัวอย่างโจทย์ • {topic.lessons.length} Lab ย่อยในหัวข้อ • ใช้เวลาอ่านประมาณ {topic.readMinutes} นาที
           </div>
         </div>
         <button className="chip primary" onClick={expandAll}>
@@ -219,6 +236,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
         if (lesson.keyTerms?.length) metaTags.push(`${lesson.keyTerms.length} คำสำคัญ`);
         if (lesson.miniTable) metaTags.push('ตารางเทียบ');
         if (lesson.stepGuide) metaTags.push('วิธีคิดเป็นขั้น');
+        metaTags.push('Interactive Lab');
         if (lesson.workedExamples?.length) metaTags.push(`${lesson.workedExamples.length} ตัวอย่าง`);
 
         const lessonAudioKey = `lesson-${lesson.id}`;
@@ -389,6 +407,33 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
                           <li key={si}>{s}</li>
                         ))}
                       </ol>
+                    </div>
+                  )}
+
+                  {mountedLessons[lesson.id] && (
+                    <div className="lesson-lab-box no-print">
+                      <div className="lab-badge-row lesson-lab-badge-row">
+                        <span className="chip lesson-lab-chip">
+                          <Sliders size={12} /> Interactive Lab ประจำหัวข้อนี้
+                        </span>
+                        <span className="lesson-lab-hint">ลองปรับค่า / กดทดสอบ</span>
+                      </div>
+                      <ChunkErrorBoundary
+                        resetKey={lesson.id}
+                        fallbackText="โหลด Lab ประจำหัวข้อนี้ไม่สำเร็จชั่วคราว — ลองรีเฟรชหน้า (ยังอ่านเนื้อหาและตัวอย่างด้านล่างได้ปกติ)"
+                      >
+                        <Suspense
+                          fallback={
+                            <div className="lesson-lab-loading">กำลังโหลด Interactive Lab...</div>
+                          }
+                        >
+                          <LessonLabRenderer
+                            subjectId={subject?.id}
+                            lessonId={lesson.id}
+                            accent={accentColor}
+                          />
+                        </Suspense>
+                      </ChunkErrorBoundary>
                     </div>
                   )}
 

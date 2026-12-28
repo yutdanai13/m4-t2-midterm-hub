@@ -120,7 +120,7 @@ export default function SubjectView({
 
             <div className="pill-row" style={{ fontSize: '0.75rem', color: 'var(--text-sub)' }}>
               <span className="chip">
-                <Sliders size={12} /> มี Interactive Lab
+                <Sliders size={12} /> {1 + topic.lessons.length} Interactive Labs
               </span>
               <span className="chip">
                 {topic.quizSets.length} ชุด ({topicQCount} ข้อ)

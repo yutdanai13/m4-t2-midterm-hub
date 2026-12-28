@@ -6,7 +6,7 @@ Mobile-first Thai Grade 10 (ม.4 เทอม 2) exam review web app built with
 - **Netlify Site ID:** `ffd8d5c6-2e05-4820-9a46-4bb0f27375f3` (account: `legion49i7700@gmail.com`)
 
 ## Curriculum Coverage
-**9 Subjects • 32 Topics • 32 Interactive Labs • 96 Quiz Sets • 480 Questions**
+**9 Subjects • 32 Topics • 129 Lessons • 161 Interactive Labs (32 Main + 129 Inline Lesson Labs) • 96 Quiz Sets • 480 Questions**
 1. คณิตพื้นฐาน (`src/data/mathBasic.js`) — 2 บท
 2. คณิตเพิ่มเติม (`src/data/math.js`) — 4 บท
 3. วิทย์ชีวภาพ (พื้นฐาน สสวท. ม.4) (`src/data/bioBasic.js`) — 5 บท
@@ -24,7 +24,7 @@ Mobile-first Thai Grade 10 (ม.4 เทอม 2) exam review web app built with
   - **Mobile scroll rule:** Never set `overflow-x: hidden` + `overscroll-behavior-y: contain` on both `html` and `body`, or `contain: strict` on `.liquid-bg` — it locks vertical touch scroll on mobile browsers. Keep `html { overflow-y: auto; overflow-x: clip; }` and `body { overflow-x: clip; touch-action: pan-y; }`.
 - **iOS 26 Tab Bar (`src/components/IosTabBar.jsx`):** Monochrome inactive icons, vivid active icon, zero-React-rerender `requestAnimationFrame` press-hold-drag glass lens.
 - **Navigation & Scroll Restoration (`src/App.jsx`):** Directional `push`/`pop` transitions; preserves `window.scrollY` when returning to Hub or Subject via `useLayoutEffect`.
-- **Labs (`src/components/labs/LabRenderer.jsx`):** Lazy-loaded chunk. SVG animations use `<g style={{ transform: 'translate(...) scale(...)' }}>` with spring easing `cubic-bezier(0.34, 1.56, 0.64, 1)`.
+- **Labs (`src/components/labs/LabRenderer.jsx` & `src/components/labs/lessonLabs/LessonLabRenderer.jsx`):** 32 Main Topic Labs in a lazy chunk + 129 Inline Lesson Labs split into 9 per-subject lazy chunks mounted only when a lesson opens. SVG animations use `<g style={{ transform: 'translate(...) scale(...)' }}>` with spring easing `cubic-bezier(0.34, 1.56, 0.64, 1)`.
 
 ## Scripts
 ```bash
