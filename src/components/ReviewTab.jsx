@@ -12,6 +12,7 @@ import {
   Volume2,
   Square,
   Gauge,
+  Sparkles,
 } from 'lucide-react';
 import {
   extractEnglishSentences,
@@ -21,9 +22,10 @@ import {
 } from '../utils/speech.js';
 
 const LabRenderer = lazy(() => import('./labs/LabRenderer.jsx'));
+const InfographicRenderer = lazy(() => import('./infographics/InfographicRenderer.jsx'));
 const SPEEDS = [0.85, 1, 1.25];
 
-class LabErrorBoundary extends React.Component {
+class ChunkErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false };
@@ -32,7 +34,7 @@ class LabErrorBoundary extends React.Component {
     return { hasError: true };
   }
   componentDidUpdate(prevProps) {
-    if (prevProps.labId !== this.props.labId && this.state.hasError) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
       this.setState({ hasError: false });
     }
   }
@@ -40,7 +42,8 @@ class LabErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div style={{ padding: '18px 0', textAlign: 'center', color: 'var(--text-sub)', fontSize: '0.86rem' }}>
-          โหลด Interactive Lab ไม่สำเร็จชั่วคราว — ลองแตะรีเฟรชหน้าเพื่อโหลดใหม่ (ยังอ่านเนื้อหาด้านล่างได้ปกติ)
+          {this.props.fallbackText ||
+            'โหลดส่วนนี้ไม่สำเร็จชั่วคราว — ลองแตะรีเฟรชหน้าเพื่อโหลดใหม่ (ยังอ่านเนื้อหาด้านล่างได้ปกติ)'}
         </div>
       );
     }
@@ -64,6 +67,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
   const speechRate = SPEEDS[rateIdx];
   const speechReady = isSpeechSupported();
   const isEnglishSubject = subject?.id === 'english';
+  const accentColor = subject?.accent || 'var(--primary)';
 
   useEffect(() => {
     setOpenLessons(topic.lessons.reduce((acc, l, i) => ({ ...acc, [l.id]: i === 0 }), {}));
@@ -120,10 +124,10 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
   );
 
   return (
-    <div className="review-split-layout">
-      {/* Interactive Lab Column (sticky on desktop >= 1140px) */}
+    <div className="review-split-layout" style={{ '--card-accent': accentColor }}>
+      {/* Interactive Lab Column (sticky on desktop >= 1160px) */}
       <aside className="review-lab-col">
-        <div className="lab-shell">
+        <div className="lab-shell accent-top-card">
           <div className="lab-badge-row">
             <span className="chip primary">
               <Sliders size={13} /> Interactive Lab เล่นให้เห็นภาพจริง
@@ -132,7 +136,10 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
               ลองปรับค่าได้เลย
             </span>
           </div>
-          <LabErrorBoundary labId={topic.labId}>
+          <ChunkErrorBoundary
+            resetKey={topic.labId}
+            fallbackText="โหลด Interactive Lab ไม่สำเร็จชั่วคราว — ลองแตะรีเฟรชหน้าเพื่อโหลดใหม่ (ยังอ่านเนื้อหาด้านล่างได้ปกติ)"
+          >
             <Suspense
               fallback={
                 <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-sub)', fontSize: '0.86rem' }}>
@@ -142,14 +149,40 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
             >
               <LabRenderer labId={topic.labId} />
             </Suspense>
-          </LabErrorBoundary>
+          </ChunkErrorBoundary>
         </div>
       </aside>
 
       {/* Lessons Column */}
       <section className="review-lessons-col">
+        {/* Bespoke Visual Infographic Concept Map */}
+        <div className="infographic-shell accent-top-card">
+          <div className="lab-badge-row" style={{ marginBottom: 10 }}>
+            <span className="chip infographic-badge-chip">
+              <Sparkles size={13} /> แผนภาพสรุปหัวใจบทนี้ (Visual Infographic)
+            </span>
+            <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+              สลับแท็บเพื่อดูภาพรวม
+            </span>
+          </div>
+          <ChunkErrorBoundary
+            resetKey={topic.id}
+            fallbackText="โหลดแผนภาพ Infographic ไม่สำเร็จชั่วคราว — ยังอ่านเนื้อหาด้านล่างได้ปกติ"
+          >
+            <Suspense
+              fallback={
+                <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-sub)', fontSize: '0.84rem' }}>
+                  กำลังโหลดแผนภาพ Infographic...
+                </div>
+              }
+            >
+              <InfographicRenderer topicId={topic.id} accent={accentColor} />
+            </Suspense>
+          </ChunkErrorBoundary>
+        </div>
+
         {/* Lesson Controls */}
-        <div className="section-head" style={{ marginTop: 8 }}>
+        <div className="section-head" style={{ marginTop: 12 }}>
         <div>
           <h2 className="section-title">เนื้อหาละเอียด ({topic.lessons.length} หัวข้อ)</h2>
           <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
@@ -180,7 +213,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
         </div>
       )}
 
-      {topic.lessons.map((lesson) => {
+      {topic.lessons.map((lesson, idx) => {
         const isOpen = !!openLessons[lesson.id];
         const metaTags = [];
         if (lesson.keyTerms?.length) metaTags.push(`${lesson.keyTerms.length} คำสำคัญ`);
@@ -193,15 +226,19 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
         const lessonEnSamples = isEnglishSubject
           ? extractEnglishSentences(lesson.body.join('\n'))
           : [];
+        const cleanTitle = lesson.title.replace(/^\d+\.\s*/, '');
 
         return (
-          <article key={lesson.id} id={`lesson-${lesson.id}`} className="lesson-card">
+          <article key={lesson.id} id={`lesson-${lesson.id}`} className="lesson-card accent-top-card">
             <button className="lesson-header" onClick={() => toggleLesson(lesson.id)}>
-              <div style={{ minWidth: 0 }}>
-                <div>{lesson.title}</div>
-                {metaTags.length > 0 && (
-                  <div className="lesson-meta-sub">{metaTags.join(' • ')}</div>
-                )}
+              <div className="lesson-header-lead">
+                <span className="lesson-num-badge">{String(idx + 1).padStart(2, '0')}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="lesson-header-title">{cleanTitle}</div>
+                  {metaTags.length > 0 && (
+                    <div className="lesson-meta-sub">{metaTags.join(' • ')}</div>
+                  )}
+                </div>
               </div>
               <ChevronDown
                 size={20}
@@ -420,7 +457,7 @@ export default function ReviewTab({ topic, subject, isReviewed, onToggleReviewed
 
                   {lesson.pitfall && (
                     <div className="pitfall-box">
-                      <AlertTriangle size={18} color="var(--warning)" style={{ flexShrink: 0, marginTop: 2 }} />
+                      <AlertTriangle size={18} className="pitfall-icon" style={{ flexShrink: 0, marginTop: 2 }} />
                       <div>
                         <b>ระวังจุดหลอกออกสอบ: </b>
                         {lesson.pitfall}

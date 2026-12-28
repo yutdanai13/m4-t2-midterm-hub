@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Search,
   Sparkles,
-  BookOpen,
   FileText,
   CheckCircle2,
   Bookmark,
@@ -12,6 +11,7 @@ import {
   Zap,
   Layers,
 } from 'lucide-react';
+import HeroOrbitSvg from './HeroOrbitSvg.jsx';
 
 export default function HubView({
   subjects,
@@ -57,50 +57,58 @@ export default function HubView({
 
   return (
     <div className="page-pad">
-      <div className="hub-top-grid">
-        <section className="hero-card">
-          <div className="hero-badge">
-            <Sparkles size={14} /> ม.4 เทอม 2 • สอบกลางภาค
-          </div>
-          <h1 className="hero-title">คลังติวสอบฉบับพกพา</h1>
-          <p className="hero-desc">
-            เลือกวิชาที่อยากติว มีทั้งทบทวนพร้อม Interactive Lab สรุปจดเข้าห้องสอบ และข้อสอบหลายชุดวนทำได้เรื่อยๆ
-          </p>
-          <div className="hero-stats">
-            <div className="hero-stat">
-              <div className="hero-stat-val">
-                {stats.reviewed}/{stats.totalTopics}
+      <section className="hero-card hero-showcase">
+        <div className="hero-split">
+          <div className="hero-copy">
+            <div className="hero-badge">
+              <Sparkles size={14} /> ม.4 เทอม 2 • สอบกลางภาค
+            </div>
+            <h1 className="hero-title">
+              อ่านให้เห็นภาพ
+              <br />
+              ติวครบ <span className="hero-highlight">9 วิชา 32 บท</span>
+            </h1>
+            <p className="hero-desc">
+              สรุปเจาะลึกพร้อมแผนภาพ Infographic, Interactive Lab, เสียงอ่านสรุป และข้อสอบหลายชุดวนทำได้เรื่อยๆ
+            </p>
+            <div className="hero-stats">
+              <div className="hero-stat">
+                <div className="hero-stat-val">
+                  {stats.reviewed}/{stats.totalTopics}
+                </div>
+                <div className="hero-stat-lbl">บทที่ทบทวนแล้ว</div>
               </div>
-              <div className="hero-stat-lbl">บทที่ทบทวนแล้ว</div>
-            </div>
-            <div className="hero-stat">
-              <div className="hero-stat-val">{stats.totalQuestions}+</div>
-              <div className="hero-stat-lbl">คลังข้อสอบ</div>
-            </div>
-            <div className="hero-stat">
-              <div className="hero-stat-val">{stats.completedSets}</div>
-              <div className="hero-stat-lbl">ชุดที่ลองทำ</div>
+              <div className="hero-stat">
+                <div className="hero-stat-val">{stats.totalQuestions}+</div>
+                <div className="hero-stat-lbl">คลังข้อสอบ</div>
+              </div>
+              <div className="hero-stat">
+                <div className="hero-stat-val">{stats.completedSets}</div>
+                <div className="hero-stat-lbl">ชุดที่ลองทำ</div>
+              </div>
             </div>
           </div>
-        </section>
 
-        {onOpenGame && !query.trim() && (
-          <div className="soft-card hub-game-banner">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
-              <div>
-                <span className="chip warning" style={{ marginBottom: 5 }}>
-                  <Zap size={12} /> Active Recall Arena
-                </span>
-                <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>
-                  มินิเกมจำไว &amp; Blitz 60 วิ
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-sub)', marginTop: 2 }}>
-                  สถิติสูงสุด: จับคู่ {progress.gameStats?.bestMatchScore || 0} • Blitz{' '}
-                  {progress.gameStats?.bestBlitzScore || 0}
-                </div>
+          <HeroOrbitSvg subjects={subjects} onSelectSubject={onSelectSubject} />
+        </div>
+      </section>
+
+      {onOpenGame && !query.trim() && (
+        <div className="soft-card hub-game-banner accent-top-card" style={{ '--card-accent': '#f59e0b' }}>
+          <div className="hub-game-inner">
+            <div>
+              <span className="chip warning" style={{ marginBottom: 5 }}>
+                <Zap size={12} /> Active Recall Arena
+              </span>
+              <div className="hub-game-title">
+                มินิเกมจำไว &amp; Blitz 60 วิ
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-sub)', marginTop: 2 }}>
+                สถิติสูงสุด: จับคู่ {progress.gameStats?.bestMatchScore || 0} • Blitz{' '}
+                {progress.gameStats?.bestBlitzScore || 0}
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="hub-game-btns">
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -119,8 +127,8 @@ export default function HubView({
               </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="search-box">
         <Search size={18} color="var(--text-muted)" />
@@ -250,7 +258,7 @@ export default function HubView({
           </div>
 
           <div className="subject-grid">
-            {subjects.map((subj) => {
+            {subjects.map((subj, sIdx) => {
               const doneCount = subj.topics.filter((t) =>
                 progress.reviewedTopics.includes(t.id)
               ).length;
@@ -258,20 +266,29 @@ export default function HubView({
               return (
                 <button
                   key={subj.id}
-                  className="subject-card"
+                  className="subject-card accent-top-card"
+                  style={{ '--card-accent': subj.accent }}
                   onClick={() => onSelectSubject(subj.id)}
                 >
-                  <div
-                    className="subject-icon-pill"
-                    style={{ background: subj.gradient }}
-                  >
-                    {subj.emoji}
+                  <div className="subject-card-head">
+                    <div
+                      className="subject-icon-pill"
+                      style={{ background: subj.gradient }}
+                    >
+                      {subj.emoji}
+                    </div>
+                    <span
+                      className="subject-index-badge"
+                      style={{ color: subj.accent, background: subj.softColor }}
+                    >
+                      {String(sIdx + 1).padStart(2, '0')}
+                    </span>
                   </div>
                   <h3 className="subject-name">{subj.name}</h3>
                   <div className="subject-meta">
-                    {subj.topics.length} บท • ครบ 3 โหมด
+                    {subj.topics.length} บท • ครบ 3 โหมด + แผนภาพ
                   </div>
-                  <div>
+                  <div style={{ marginTop: 'auto' }}>
                     <div
                       style={{
                         display: 'flex',
@@ -281,8 +298,8 @@ export default function HubView({
                         marginBottom: 4,
                       }}
                     >
-                      <span>ความคืบหน้า</span>
-                      <span style={{ fontWeight: 700 }}>{pct}%</span>
+                      <span>ทบทวนแล้ว {doneCount}/{subj.topics.length}</span>
+                      <span style={{ fontWeight: 700, color: pct > 0 ? subj.accent : 'var(--text-sub)' }}>{pct}%</span>
                     </div>
                     <div className="progress-track">
                       <div

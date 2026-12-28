@@ -23,6 +23,43 @@ import IosTabBar from './components/IosTabBar.jsx';
 import DesktopSidebar from './components/DesktopSidebar.jsx';
 import { stopSpeech } from './utils/speech.js';
 
+function ReadingProgressBar({ resetKey }) {
+  const barRef = useRef(null);
+
+  useEffect(() => {
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const el = barRef.current;
+      if (!el) return;
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const ratio = Math.max(0, Math.min(1, window.scrollY / max));
+      el.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [resetKey]);
+
+  return (
+    <div
+      ref={barRef}
+      className="reading-progress-bar no-print"
+      style={{ transform: 'scaleX(0)' }}
+      aria-hidden="true"
+    />
+  );
+}
+
 export default function App() {
   const [progress, setProgress] = useState(() => loadProgress());
   const [route, setRoute] = useState({ page: 'hub', dir: 'fade' });
@@ -366,6 +403,9 @@ export default function App() {
   return (
     <>
       <div className="liquid-bg no-print" aria-hidden="true" />
+      {route.page === 'topic' && route.mode !== 'quiz' && (
+        <ReadingProgressBar resetKey={`${route.topicId}-${route.mode}`} />
+      )}
       <div className="desktop-frame">
         <DesktopSidebar
           subjects={SUBJECTS}

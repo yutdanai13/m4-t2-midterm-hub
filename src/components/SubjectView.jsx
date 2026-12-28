@@ -27,7 +27,7 @@ export default function SubjectView({
       <section
         className="hero-card"
         style={{
-          background: `linear-gradient(135deg, color-mix(in srgb, ${subject.accent} 62%, transparent), color-mix(in srgb, ${subject.accent} 34%, transparent))`,
+          background: `linear-gradient(135deg, color-mix(in srgb, color-mix(in srgb, ${subject.accent} 66%, #0f172a) 84%, transparent), color-mix(in srgb, color-mix(in srgb, ${subject.accent} 58%, #0f172a) 72%, transparent))`,
           marginBottom: 16,
         }}
       >
@@ -83,7 +83,11 @@ export default function SubjectView({
         ).length;
 
         return (
-          <div key={topic.id} className="topic-card" style={{ cursor: 'default' }}>
+          <div
+            key={topic.id}
+            className="topic-card accent-top-card"
+            style={{ cursor: 'default', '--card-accent': subject.accent }}
+          >
             <div
               className="topic-card-top"
               style={{ cursor: 'pointer' }}
@@ -93,9 +97,13 @@ export default function SubjectView({
                 <div className="pill-row" style={{ marginBottom: 6 }}>
                   <span
                     className="chip"
-                    style={{ background: subject.softColor, color: subject.accent }}
+                    style={{
+                      background: subject.softColor,
+                      color: subject.accent,
+                      fontWeight: 800,
+                    }}
                   >
-                    บทที่ {idx + 1}
+                    {String(idx + 1).padStart(2, '0')}
                   </span>
                   <span className="chip warning">{topic.examWeight}</span>
                   {isReviewed && (
