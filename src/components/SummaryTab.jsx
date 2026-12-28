@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FileText,
   Sparkles,
@@ -13,6 +13,7 @@ import {
   Volume2,
   Square,
   Gauge,
+  RotateCcw,
 } from 'lucide-react';
 import {
   extractEnglishSentences,
@@ -20,6 +21,7 @@ import {
   speakSegments,
   stopSpeech,
 } from '../utils/speech.js';
+import { RichStudyText } from '../utils/studyFormatter.jsx';
 
 const SPEEDS = [0.85, 1, 1.25];
 
@@ -36,13 +38,35 @@ export default function SummaryTab({
   const [recallMode, setRecallMode] = useState(false);
   const [unblurred, setUnblurred] = useState({});
   const [copied, setCopied] = useState(false);
+  const [checkedPoints, setCheckedPoints] = useState({});
+  const accentColor = subject?.accent || 'var(--primary)';
 
   // Audio Review state
   const speechReady = isSpeechSupported();
   const [speakingKey, setSpeakingKey] = useState(null); // 'full' | 'cheat' | 'sec-0' | 'card-0' | 'en-...'
   const [speechProgress, setSpeechProgress] = useState(null); // { idx, total }
   const [rateIdx, setRateIdx] = useState(1); // default 1x
+  const copyTimerRef = useRef(null);
   const speechRate = SPEEDS[rateIdx];
+
+  useEffect(() => {
+    setCheckedPoints({});
+    setUnblurred({});
+    setCopied(false);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, [topic.id]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     stopSpeech();
@@ -50,6 +74,16 @@ export default function SummaryTab({
     setSpeechProgress(null);
     return () => stopSpeech();
   }, [topic.id, subTab]);
+
+  const togglePoint = (key) => {
+    setCheckedPoints((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const totalSummaryPoints = topic.summary.overview.reduce(
+    (sum, sec) => sum + (sec.bullets?.length || 0),
+    0
+  );
+  const checkedCount = Object.values(checkedPoints).filter(Boolean).length;
 
   const stopNow = () => {
     stopSpeech();
@@ -129,7 +163,11 @@ export default function SummaryTab({
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       setCopied(false);
     }
@@ -183,16 +221,38 @@ export default function SummaryTab({
             </div>
           )}
 
-          <div className="summary-overview-grid">
+          <div className="summary-progress-bar-row no-print">
+            <span className="chip primary">
+              <CheckCircle2 size={12} /> เช็กความจำแล้ว {checkedCount}/{totalSummaryPoints} ประเด็น
+            </span>
+            {checkedCount > 0 && (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => setCheckedPoints({})}
+              >
+                <RotateCcw size={12} /> ล้างที่ติ๊ก
+              </button>
+            )}
+          </div>
+
+          <div className="summary-overview-grid" style={{ '--card-accent': accentColor }}>
           {topic.summary.overview.map((sec, idx) => {
             const secKey = `sec-${idx}`;
             const isSecPlaying = speakingKey === secKey;
             return (
-              <div key={idx} className="soft-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 9 }}>
-                  <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--primary)' }}>
-                    {sec.heading}
-                  </h3>
+              <div
+                key={idx}
+                className="soft-card accent-top-card"
+                style={{ '--card-accent': accentColor }}
+              >
+                <div className="summary-sec-head">
+                  <div className="summary-sec-title-wrap">
+                    <span className="summary-sec-num">{String(idx + 1).padStart(2, '0')}</span>
+                    <h3 style={{ margin: 0, fontSize: '0.96rem', color: 'var(--text)', lineHeight: 1.3 }}>
+                      {sec.heading}
+                    </h3>
+                  </div>
                   {speechReady && (
                     <button
                       type="button"
@@ -210,13 +270,28 @@ export default function SummaryTab({
                     </button>
                   )}
                 </div>
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.9rem' }}>
-                  {sec.bullets.map((b, bi) => (
-                    <li key={bi} style={{ marginBottom: 6 }}>
-                      {b}
-                    </li>
-                  ))}
-                </ul>
+                <div className="summary-point-list">
+                  {sec.bullets.map((b, bi) => {
+                    const ptKey = `${idx}-${bi}`;
+                    const checked = !!checkedPoints[ptKey];
+                    return (
+                      <button
+                        key={ptKey}
+                        type="button"
+                        className={`summary-point-item ${checked ? 'is-checked' : ''}`}
+                        onClick={() => togglePoint(ptKey)}
+                        aria-pressed={checked}
+                      >
+                        <span className="summary-check-ring" aria-hidden="true">
+                          {checked && <Check size={11} strokeWidth={3} />}
+                        </span>
+                        <span style={{ minWidth: 0 }}>
+                          <RichStudyText text={b} />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -251,26 +326,20 @@ export default function SummaryTab({
           )}
 
           {topic.summary.examTraps?.length > 0 && (
-            <div className="soft-card" style={{ background: 'var(--warning-soft)' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 7,
-                  fontWeight: 700,
-                  marginBottom: 8,
-                  color: 'var(--warning)',
-                }}
-              >
-                <AlertCircle size={18} /> จุดหลอกที่ออกข้อสอบกลางภาคบ่อย
+            <div className="soft-card" style={{ background: 'var(--warning-soft)', '--card-accent': '#f59e0b' }}>
+              <div className="trap-section-head">
+                <AlertCircle size={18} style={{ flexShrink: 0 }} /> จุดหลอกที่ออกข้อสอบกลางภาคบ่อย ({topic.summary.examTraps.length} กับดัก)
               </div>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.88rem' }}>
+              <div className="trap-card-grid">
                 {topic.summary.examTraps.map((trap, i) => (
-                  <li key={i} style={{ marginBottom: 5 }}>
-                    {trap}
-                  </li>
+                  <div key={i} className="trap-card">
+                    <span className="trap-card-badge">กับดัก #{i + 1}</span>
+                    <div>
+                      <RichStudyText text={trap} />
+                    </div>
+                  </div>
                 ))}
-              </ul>
+              </div>
             </div>
           )}
 
