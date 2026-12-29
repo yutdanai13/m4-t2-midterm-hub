@@ -612,7 +612,7 @@ export default function LessonStoryDeck({
       {isFlowMode ? (
         <div className="story-all-topbar no-print">
           <div className="story-all-label">
-            <Sparkles size={13} /> ข้อความสั้น สลับภาพ &amp; Lab ทีละช่วง
+            <Sparkles size={13} /> อ่านสั้นๆ สลับภาพ &amp; เล่น Lab ทีละช่วง
           </div>
           <div className="story-nav-tools">
             <button

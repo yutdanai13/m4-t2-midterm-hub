@@ -327,8 +327,11 @@ function splitLongProse(text) {
           if (chunk.length - i < 55) break;
           const nextCh = chunk[i + 1] || '';
           const isNonEnumParen = nextCh === '(' && !/^\(\d+\)/.test(chunk.slice(i + 1));
+          const prevCh = chunk[i - 1] || '';
+          const isPunctPrev = prevCh === ',' || prevCh === ':' || prevCh === '：';
           const isPunctNext = nextCh === ',' || nextCh === ':' || nextCh === '：';
-          const prevSlice = chunk.slice(Math.max(0, i - 6), i);
+          const prevSlice = chunk.slice(Math.max(0, i - 8), i);
+          const isIntroPrev = /(?:^|\s)(?:คือ|ได้แก่)$/.test(prevSlice);
           const isClassifierNum =
             /\d/.test(nextCh) &&
             /(?:ที่|ข้อ|บท|บาท|วรรค|ขั้น|แบบ|กรณี|กลุ่ม|ปี|เดือน|วัน|รุ่น|ครั้ง|เลข|หน้า|หมวด|มาตรา)$/.test(
@@ -336,7 +339,7 @@ function splitLongProse(text) {
             );
           const dist = Math.abs(i - target);
           if (i < subStart + 225) {
-            if (!isNonEnumParen && !isPunctNext && !isClassifierNum) {
+            if (!isNonEnumParen && !isPunctNext && !isPunctPrev && !isIntroPrev && !isClassifierNum) {
               if (dist < bestDist) {
                 bestDist = dist;
                 bestSpace = i;
@@ -348,7 +351,7 @@ function splitLongProse(text) {
           } else {
             // Past the preferred window (e.g. a long parenthetical block): take first safe break
             if (bestSpace !== -1) break;
-            if (!isNonEnumParen && !isPunctNext && !isClassifierNum) {
+            if (!isNonEnumParen && !isPunctNext && !isPunctPrev && !isIntroPrev && !isClassifierNum) {
               bestSpace = i;
               break;
             }
@@ -405,7 +408,7 @@ function stripSvgGloss(text) {
   if (typeof text !== 'string') return '';
   const stripped = text
     .replace(/\s*\([^()]{4,}\)/g, '')
-    .replace(/^["“]|["”]$/g, '')
+    .replace(/^["“]([^"”]+)["”]$/, '$1')
     .trim();
   return stripped.length >= 2 ? stripped : text.trim();
 }
@@ -459,7 +462,7 @@ export function fitSvgLabel(text, maxPx, fontSize = 10) {
   return `${cleaned}…`;
 }
 
-const TRAILING_PUNCT_OR_OP_RE = /[:：,;+\-−×÷=<>≤≥≠≈–—/→↔⇌([{"“]$/;
+const TRAILING_PUNCT_OR_OP_RE = /[:：,;+\-−×÷=<>≤≥≠≈–—/→↔⇌([{“]$/;
 const TRAILING_ORPHAN_THAI_RE =
   /(?:^|\s)(?:และ|หรือ|แต่|โดย|ซึ่ง|ที่|ของ|ใน|กับ|เป็น|คือ|จะ|ให้|เพื่อ|จาก|ถึง|ว่า|เมื่อ|ถ้า|หาก|จึง|ก็|ไม่|ได้|แล้ว|ได้แก่|เช่น|ดังเช่น|ตัวอย่างเช่น|ประกอบด้วย|แบ่งเป็น|แบ่งออกเป็น|เรียกว่า|หมายถึง|สมมติ|มวล|แรง|ค่า|มุม|จุด|เส้นตรง|สมาชิก|ตั้งแต่|ประมาณ|เท่ากับ|มี)$/;
 const LEADING_PUNCT_OR_OP_RE = /^[,.:：;+\-−×÷=<>≤≥≠≈–—/→↔⇌)\]}]/;
@@ -577,7 +580,7 @@ export function parseConceptCard(rawText, idx = 0) {
   const clean = typeof rawText === 'string' ? rawText.trim() : '';
   if (!clean) {
     return {
-      kicker: `ประเด็นที่ ${idx + 1}`,
+      kicker: `เรื่องที่ ${idx + 1}`,
       title: '',
       intro: '',
       enumItems: [],
@@ -587,7 +590,7 @@ export function parseConceptCard(rawText, idx = 0) {
     };
   }
 
-  let kicker = `ประเด็นที่ ${idx + 1}`;
+  let kicker = `เรื่องที่ ${idx + 1}`;
   let title = '';
   let body = clean;
 
@@ -595,7 +598,7 @@ export function parseConceptCard(rawText, idx = 0) {
   const colonSplit = splitColonLead(clean, 58);
   if (colonSplit) {
     title = colonSplit.lead;
-    kicker = `ประเด็นที่ ${idx + 1}`;
+    kicker = `เรื่องที่ ${idx + 1}`;
     body = colonSplit.rest;
   } else {
     const defOpener = clean.match(
@@ -673,7 +676,7 @@ export function buildLessonSlides(lesson) {
     {
       id: 'visual-deep',
       shortLabel: 'แผนภาพ/ตาราง',
-      title: 'เจาะลึกด้วยภาพ & ตารางเทียบ',
+      title: 'ดูภาพเข้าใจไว & ตารางเทียบ',
       icon: 'layers',
       paragraphs: body.slice(2),
       startIdx: 2,

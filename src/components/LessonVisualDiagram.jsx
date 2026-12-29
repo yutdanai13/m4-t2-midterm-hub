@@ -65,11 +65,11 @@ export function buildLessonFlowModel(lesson, parsedCards = []) {
   if (enumCard) {
     return {
       kind: 'enum',
-      badge: 'แผนภาพแยกประเด็นสำคัญ (แตะเพื่อดูรายละเอียด)',
+      badge: 'แผนภาพแยกทีละข้อ (แตะดูได้เลย)',
       items: enumCard.enumItems.map((it) => ({
         num: it.num,
         rawLabel: it.lead || it.detail,
-        fullTitle: it.lead || `ประเด็นที่ ${it.num}`,
+        fullTitle: it.lead || `ข้อที่ ${it.num}`,
         detail: it.detail,
       })),
     };
@@ -79,7 +79,7 @@ export function buildLessonFlowModel(lesson, parsedCards = []) {
   if (lesson?.stepGuide?.steps?.length >= 2) {
     return {
       kind: 'steps',
-      badge: lesson.stepGuide.title || 'แผนภาพลำดับขั้นทำโจทย์ (แตะทีละขั้น)',
+      badge: lesson.stepGuide.title || 'แผนภาพทีละขั้น (แตะดูวิธีทำ)',
       items: lesson.stepGuide.steps.map((st, idx) => ({
         num: idx + 1,
         rawLabel: st,
@@ -182,7 +182,7 @@ export function LessonConceptMapSvg({ lesson, accent = '#4F6EF7' }) {
     <div className="visual-diagram-card">
       <div className="visual-diagram-head">
         <span className="visual-diagram-badge">
-          <Sparkles size={12} /> แผนภาพมโนทัศน์ (แตะแต่ละกรอบเพื่อดูคำอธิบาย)
+          <Sparkles size={12} /> แผนภาพสรุปคำสำคัญ (แตะดูทีละกรอบ)
         </span>
         <button
           type="button"
